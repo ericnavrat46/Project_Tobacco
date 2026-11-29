@@ -1,0 +1,5 @@
+Collecting paho-mqtt
+  Downloading paho_mqtt-2.2.0-py3-none-any.whl (77 kB)
+     --------------------------------------- 77.2/77.2 kB 64.0 kB/s eta 0:00:00
+Installing collected packages: paho-mqtt
+Successfully installed paho-mqtt-2.2.0

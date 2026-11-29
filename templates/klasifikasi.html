@@ -712,18 +712,18 @@ async function startWebcam() {
         btnWebcamText.innerText = "Matikan Kamera";
         btnToggleWebcamBtn.classList.replace('btn-emerald', 'btn-danger');
         autoScanBadge.className = "badge bg-success rounded-pill small";
-        autoScanBadge.textContent = "Scanning Aktif (2s)";
+        autoScanBadge.textContent = "Scanning Aktif (1s)";
 
         if (edgeAnimId) cancelAnimationFrame(edgeAnimId);
         edgeAnimId = requestAnimationFrame(renderLiveLeafEdges);
 
-        // Auto-scan cycle setiap 2 detik (lebih responsif)
+        // Auto-scan cycle setiap 1 detik agar sinkron dengan jeda berhenti Wemos (1.5 detik)
         setTimeout(() => {
             if (webcamStream) {
                 autoScanFrame();
-                autoScanTimer = setInterval(autoScanFrame, 2000);
+                autoScanTimer = setInterval(autoScanFrame, 1000);
             }
-        }, 1200);
+        }, 800);
 
     } catch (err) {
         console.error("Gagal membuka webcam:", err);
@@ -780,8 +780,10 @@ async function captureWebcamBlob() {
     return new Promise(resolve => webcamCanvas.toBlob(resolve, 'image/jpeg', 0.95));
 }
 
+let autoScanCooldown = false; // Cooldown setelah berhasil klasifikasi daun
+
 async function autoScanFrame() {
-    if (!webcamStream || isScanning) return;
+    if (!webcamStream || isScanning || autoScanCooldown) return;
     isScanning = true;
 
     try {
@@ -795,10 +797,21 @@ async function autoScanFrame() {
         const json = await res.json();
 
         if (json.success && json.data) {
-            scanCount++;
-            liveScanCount.textContent = scanCount;
-            displayClassificationResult(json.data);
-            loadHistory();
+            const hasil = (json.data.hasil_klasifikasi || '').toLowerCase();
+            const isLeaf = hasil === 'wrapper' || hasil === 'binder' || hasil === 'filler';
+
+            if (isLeaf && json.data.id && json.data.id > 0) {
+                // Daun berhasil terklasifikasi — tampilkan hasil & aktifkan cooldown 5 detik
+                scanCount++;
+                liveScanCount.textContent = scanCount;
+                displayClassificationResult(json.data);
+                loadHistory();
+
+                // Cooldown: hentikan auto-scan sementara agar background putih tidak ikut terbaca
+                autoScanCooldown = true;
+                setTimeout(() => { autoScanCooldown = false; }, 5000);
+            }
+            // Jika unknown / tidak ada daun: tidak update tampilan, tidak cooldown, scan terus
         }
     } catch (err) {
         console.error("Auto scan error:", err);
