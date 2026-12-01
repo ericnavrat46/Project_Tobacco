@@ -62,14 +62,15 @@
     /* ── Webcam Video & Overlay ────────────────────────── */
     #webcamVideo {
         width: 100%;
-        height: 380px;
-        object-fit: cover;
+        height: auto;
+        max-height: 400px;
+        display: block;
         background: #000;
         transform: scaleX(-1);
     }
     #edgeOverlayCanvas {
         pointer-events: none;
-        object-fit: cover;
+        object-fit: contain;
     }
     .webcam-guide-box {
         position: absolute;
@@ -380,8 +381,8 @@
                         <!-- Annotated Image (hasil crop kontur) -->
                         <div id="annotatedSection" class="mt-4 pt-3 border-top d-none">
                             <h6 class="fw-semibold mb-2"><i class="bi bi-check2-circle text-emerald me-1"></i>Gambar Terarsip (Crop Daun + Kontur)</h6>
-                            <div class="media-box" style="max-height: 280px;">
-                                <img id="annotatedImg" src="" alt="Annotated Leaf" style="max-height: 280px; object-fit: contain;">
+                            <div class="media-box text-center p-2" style="max-height: 280px; background: var(--bs-tertiary-bg, #f8fafc);">
+                                <img id="annotatedImg" src="" alt="Annotated Leaf" style="max-height: 260px; width: auto; max-width: 100%; object-fit: contain; border-radius: 0.5rem;">
                             </div>
                         </div>
                     </div>
@@ -580,8 +581,17 @@ const btnToggleWebcamBtn = document.getElementById('btnToggleWebcam');
 const autoScanBadge = document.getElementById('autoScanBadge');
 const liveScanCount = document.getElementById('liveScanCount');
 
-function renderLiveLeafEdges() {
+let lastEdgeDrawTime = 0;
+
+function renderLiveLeafEdges(now) {
     if (!webcamStream || webcamVideo.paused || webcamVideo.ended) return;
+
+    // Batasi ke ~10 FPS (100ms) agar CPU browser ringan dan panel kanan responsif instan
+    if (now && (now - lastEdgeDrawTime) < 100) {
+        edgeAnimId = requestAnimationFrame(renderLiveLeafEdges);
+        return;
+    }
+    lastEdgeDrawTime = now || performance.now();
 
     const displayW = webcamVideo.clientWidth;
     const displayH = webcamVideo.clientHeight;
@@ -593,7 +603,7 @@ function renderLiveLeafEdges() {
         const ovCtx = edgeOverlayCanvas.getContext('2d');
         ovCtx.clearRect(0, 0, displayW, displayH);
 
-        const scaleFactor = 2;
+        const scaleFactor = 4;
         const procW = Math.floor(displayW / scaleFactor);
         const procH = Math.floor(displayH / scaleFactor);
 
@@ -617,65 +627,44 @@ function renderLiveLeafEdges() {
         const totalPixels = procW * procH;
 
         // ── Tahap 2 & 3: Grayscale Thresholding untuk Background Putih ──
-        // Latar putih terang (gray > 185) -> diabaikan (Hitam 0)
-        // Objek daun tembakau lebih gelap (gray <= 185) -> daun (Putih 1)
         const mask = new Uint8Array(totalPixels);
         let leafPixelCount = 0;
+        const marginX = Math.floor(procW * 0.07);
+        const marginY = Math.floor(procH * 0.04);
 
-        for (let i = 0, p = 0; i < data.length; i += 4, p++) {
-            const r = data[i], g = data[i+1], b = data[i+2];
-            const gray = (r * 0.299 + g * 0.587 + b * 0.114);
+        for (let y = marginY; y < procH - marginY; y++) {
+            for (let x = marginX; x < procW - marginX; x++) {
+                const p = y * procW + x;
+                const i = p * 4;
+                const r = data[i], g = data[i+1], b = data[i+2];
+                const gray = (r * 0.299 + g * 0.587 + b * 0.114);
+                const maxC = Math.max(r, g, b);
+                const minC = Math.min(r, g, b);
+                const sat = maxC > 0 ? (maxC - minC) / maxC : 0;
 
-            // Daun tembakau lebih gelap dari background putih terang
-            const isLeaf = (gray <= 185) && (gray >= 15);
-
-            if (isLeaf) {
-                mask[p] = 1;
-                leafPixelCount++;
-            } else {
-                mask[p] = 0;
+                if ((gray <= 165) && (gray >= 15) && (sat >= 0.10 || (r - b) >= 8)) {
+                    mask[p] = 1;
+                    leafPixelCount++;
+                }
             }
         }
 
-        if (leafPixelCount > totalPixels * 0.02) {
-            // ── Tahap 4: Morphological Closing sederhana ──
-            // Tutup lubang internal (5×5 neighbors) agar kontur menyatu
-            const cleanMask = new Uint8Array(totalPixels);
-            const kR = 3; // half-window
-            for (let y = kR; y < procH - kR; y++) {
-                for (let x = kR; x < procW - kR; x++) {
-                    const idx = y * procW + x;
-                    if (mask[idx] === 1) {
-                        cleanMask[idx] = 1;
-                    } else {
-                        let sum = 0;
-                        for (let dy = -kR; dy <= kR; dy++) {
-                            for (let dx = -kR; dx <= kR; dx++) {
-                                sum += mask[(y + dy) * procW + (x + dx)];
-                            }
-                        }
-                        if (sum >= (kR * 2 + 1) * (kR * 2 + 1) * 0.4) cleanMask[idx] = 1;
-                    }
-                }
-            }
-
-            // ── Tahap 5 & 6: Gambar tepi kontur daun di overlay ──
+        if (leafPixelCount > totalPixels * 0.035) {
+            // ── Tahap 4 & 5: Gambar tepi kontur daun secara ringan ──
             ovCtx.save();
-            ovCtx.lineWidth = 3;
+            ovCtx.lineWidth = 2;
             ovCtx.strokeStyle = '#00FF66';
-            ovCtx.shadowColor = '#00FF66';
-            ovCtx.shadowBlur = 6;
             ovCtx.beginPath();
 
             const scale = scaleFactor;
-            for (let y = 1; y < procH - 1; y += 2) {
-                for (let x = 1; x < procW - 1; x += 2) {
+            for (let y = 1; y < procH - 1; y++) {
+                for (let x = 1; x < procW - 1; x++) {
                     const idx = y * procW + x;
-                    if (cleanMask[idx] === 1) {
-                        const isEdge = (cleanMask[idx-1] === 0 || cleanMask[idx+1] === 0 ||
-                                        cleanMask[idx-procW] === 0 || cleanMask[idx+procW] === 0);
+                    if (mask[idx] === 1) {
+                        const isEdge = (mask[idx-1] === 0 || mask[idx+1] === 0 ||
+                                        mask[idx-procW] === 0 || mask[idx+procW] === 0);
                         if (isEdge) {
-                            ovCtx.rect(x * scale, y * scale, scale * 2, scale * 2);
+                            ovCtx.rect(x * scale, y * scale, scale, scale);
                         }
                     }
                 }
@@ -712,18 +701,22 @@ async function startWebcam() {
         btnWebcamText.innerText = "Matikan Kamera";
         btnToggleWebcamBtn.classList.replace('btn-emerald', 'btn-danger');
         autoScanBadge.className = "badge bg-success rounded-pill small";
-        autoScanBadge.textContent = "Scanning Aktif (1s)";
+        autoScanBadge.textContent = "Siap Pindai Daun";
+        beltState = 'IDLE';
+        emptyFrameStreak = 0;
+        stillStreak = 0;
+        prevScanGray = null;
 
         if (edgeAnimId) cancelAnimationFrame(edgeAnimId);
         edgeAnimId = requestAnimationFrame(renderLiveLeafEdges);
 
-        // Auto-scan cycle setiap 1 detik agar sinkron dengan jeda berhenti Wemos (1.5 detik)
+        // Cek stabilitas gerakan tiap 300ms — hanya crop & klasifikasi saat daun benar-benar diam
         setTimeout(() => {
             if (webcamStream) {
                 autoScanFrame();
-                autoScanTimer = setInterval(autoScanFrame, 1000);
+                autoScanTimer = setInterval(autoScanFrame, 300);
             }
-        }, 800);
+        }, 400);
 
     } catch (err) {
         console.error("Gagal membuka webcam:", err);
@@ -754,6 +747,10 @@ function stopWebcam() {
     autoScanBadge.className = "badge bg-secondary rounded-pill small";
     autoScanBadge.textContent = "Kamera Nonaktif";
     isScanning = false;
+    beltState = 'IDLE';
+    emptyFrameStreak = 0;
+    stillStreak = 0;
+    prevScanGray = null;
 }
 
 function toggleWebcam() {
@@ -763,8 +760,12 @@ function toggleWebcam() {
 
 async function captureWebcamBlob() {
     if (!webcamVideo || !webcamStream) return null;
-    const targetWidth = Math.round(webcamVideo.clientWidth || 640);
-    const targetHeight = Math.round(webcamVideo.clientHeight || 380);
+    // Gunakan rasio aspek asli kamera (maks lebar 960px) agar gambar daun tidak gepeng/terdistorsi
+    const srcW = webcamVideo.videoWidth || webcamVideo.clientWidth || 640;
+    const srcH = webcamVideo.videoHeight || webcamVideo.clientHeight || 360;
+    const scale = srcW > 960 ? (960 / srcW) : 1;
+    const targetWidth = Math.round(srcW * scale);
+    const targetHeight = Math.round(srcH * scale);
 
     webcamCanvas.width = targetWidth;
     webcamCanvas.height = targetHeight;
@@ -777,13 +778,113 @@ async function captureWebcamBlob() {
     ctx.drawImage(webcamVideo, 0, 0, targetWidth, targetHeight);
     ctx.restore();
 
-    return new Promise(resolve => webcamCanvas.toBlob(resolve, 'image/jpeg', 0.95));
+    return new Promise(resolve => webcamCanvas.toBlob(resolve, 'image/jpeg', 0.90));
 }
 
-let autoScanCooldown = false; // Cooldown setelah berhasil klasifikasi daun
+let beltState = 'IDLE';       // 'IDLE' = siap pindai daun baru | 'WAIT_CLEAR' = tunggu daun keluar
+let emptyFrameStreak = 0;     // hitung frame kosong berturut-turut setelah daun selesai disortir
+let stillStreak = 0;          // hitung frame berurutan saat daun benar-benar diam
+let prevScanGray = null;      // buffer grayscale ringan untuk deteksi gerakan daun
 
-async function autoScanFrame() {
-    if (!webcamStream || isScanning || autoScanCooldown) return;
+function inspectFrameMotionAndLeaf() {
+    const mw = 160, mh = 90;
+    if (!window._motionCanvas) {
+        window._motionCanvas = document.createElement('canvas');
+        window._motionCanvas.width = mw;
+        window._motionCanvas.height = mh;
+    }
+    const mCtx = window._motionCanvas.getContext('2d', { willReadFrequently: true });
+    mCtx.save();
+    mCtx.translate(mw, 0);
+    mCtx.scale(-1, 1);
+    mCtx.drawImage(webcamVideo, 0, 0, mw, mh);
+    mCtx.restore();
+
+    const data = mCtx.getImageData(0, 0, mw, mh).data;
+    const total = mw * mh;
+    const currGray = new Uint8Array(total);
+    let leafPixels = 0;
+    const marginX = Math.floor(mw * 0.07);
+    const marginY = Math.floor(mh * 0.04);
+
+    for (let y = 0; y < mh; y++) {
+        for (let x = 0; x < mw; x++) {
+            const p = y * mw + x;
+            const i = p * 4;
+            const r = data[i], g = data[i+1], b = data[i+2];
+            const gray = Math.round(r * 0.299 + g * 0.587 + b * 0.114);
+            currGray[p] = gray;
+
+            if (x >= marginX && x < mw - marginX && y >= marginY && y < mh - marginY) {
+                const maxC = Math.max(r, g, b);
+                const minC = Math.min(r, g, b);
+                const sat = maxC > 0 ? (maxC - minC) / maxC : 0;
+                if (gray <= 165 && gray >= 15 && (sat >= 0.10 || (r - b) >= 8)) {
+                    leafPixels++;
+                }
+            }
+        }
+    }
+
+    const hasLeafCandidate = leafPixels > total * 0.035;
+    let isStill = false;
+
+    if (prevScanGray && prevScanGray.length === total) {
+        let diffSum = 0;
+        let changedCount = 0;
+        let activePixels = 0;
+        for (let y = marginY; y < mh - marginY; y++) {
+            for (let x = marginX; x < mw - marginX; x++) {
+                const p = y * mw + x;
+                const d = Math.abs(currGray[p] - prevScanGray[p]);
+                diffSum += d;
+                if (d > 18) changedCount++;
+                activePixels++;
+            }
+        }
+        const meanDiff = diffSum / Math.max(1, activePixels);
+        const changedRatio = changedCount / Math.max(1, activePixels);
+        // Benar-benar diam jika rata-rata perubahan piksel kecil dan piksel bergerak < 2%
+        isStill = (meanDiff <= 2.8) && (changedRatio <= 0.02);
+    }
+
+    prevScanGray = currGray;
+    return { hasLeafCandidate, isStill };
+}
+
+function resetResultToWaiting() {
+    document.getElementById('resultSection').classList.add('d-none');
+    document.getElementById('placeholderSection').classList.remove('d-none');
+}
+
+async function autoScanFrame(forceManual = false) {
+    if (!webcamStream || isScanning) return;
+
+    // Pada mode auto: pastikan daun sudah masuk & BENAR-BENAR DIAM sebelum crop & klasifikasi
+    if (!forceManual && beltState === 'IDLE') {
+        const { hasLeafCandidate, isStill } = inspectFrameMotionAndLeaf();
+        if (!hasLeafCandidate) {
+            stillStreak = 0;
+            autoScanBadge.className = "badge bg-success rounded-pill small";
+            autoScanBadge.textContent = "Siap Pindai Daun";
+            return;
+        }
+        if (!isStill) {
+            stillStreak = 0;
+            autoScanBadge.className = "badge bg-warning text-dark rounded-pill small";
+            autoScanBadge.textContent = "Daun Bergerak (Tunggu Diam...)";
+            return;
+        }
+        stillStreak++;
+        if (stillStreak < 2) {
+            autoScanBadge.className = "badge bg-warning text-dark rounded-pill small";
+            autoScanBadge.textContent = "Menstabilkan Posisi...";
+            return;
+        }
+        autoScanBadge.className = "badge bg-primary rounded-pill small";
+        autoScanBadge.textContent = "Memindai Daun Diam...";
+    }
+
     isScanning = true;
 
     try {
@@ -792,6 +893,32 @@ async function autoScanFrame() {
 
         const formData = new FormData();
         formData.append('gambar', blob, 'webcam_scan.jpg');
+        formData.append('source', 'webcam');
+
+        // Jika masih menunggu daun sebelumnya meninggalkan konveyor, cek cepat saja (tanpa inferensi AI)
+        if (beltState === 'WAIT_CLEAR' && !forceManual) {
+            formData.append('check_only', '1');
+            const res = await fetch('/api/conveyor/predict', { method: 'POST', body: formData });
+            const json = await res.json();
+            const hasLeaf = !!(json.success && json.data && json.data.has_leaf);
+
+            if (!hasLeaf) {
+                emptyFrameStreak++;
+                if (emptyFrameStreak >= 2) {
+                    // Daun sudah pergi & belt kosong bersih -> siap terima daun baru & reset tampilan kanan
+                    beltState = 'IDLE';
+                    emptyFrameStreak = 0;
+                    stillStreak = 0;
+                    prevScanGray = null;
+                    autoScanBadge.className = "badge bg-success rounded-pill small";
+                    autoScanBadge.textContent = "Siap Pindai Daun";
+                    resetResultToWaiting();
+                }
+            } else {
+                emptyFrameStreak = 0;
+            }
+            return;
+        }
 
         const res = await fetch('/api/conveyor/predict', { method: 'POST', body: formData });
         const json = await res.json();
@@ -801,17 +928,21 @@ async function autoScanFrame() {
             const isLeaf = hasil === 'wrapper' || hasil === 'binder' || hasil === 'filler';
 
             if (isLeaf && json.data.id && json.data.id > 0) {
-                // Daun berhasil terklasifikasi — tampilkan hasil & aktifkan cooldown 5 detik
+                // Daun berhasil terklasifikasi — langsung tampilkan hasil & tunggu hingga daun lewat
                 scanCount++;
                 liveScanCount.textContent = scanCount;
                 displayClassificationResult(json.data);
                 loadHistory();
 
-                // Cooldown: hentikan auto-scan sementara agar background putih tidak ikut terbaca
-                autoScanCooldown = true;
-                setTimeout(() => { autoScanCooldown = false; }, 5000);
+                beltState = 'WAIT_CLEAR';
+                emptyFrameStreak = 0;
+                stillStreak = 0;
+                prevScanGray = null;
+                autoScanBadge.className = "badge bg-info text-dark rounded-pill small";
+                autoScanBadge.textContent = "Terklasifikasi (Tunggu Lewat)";
+            } else {
+                stillStreak = 0;
             }
-            // Jika unknown / tidak ada daun: tidak update tampilan, tidak cooldown, scan terus
         }
     } catch (err) {
         console.error("Auto scan error:", err);
@@ -825,7 +956,7 @@ function manualCaptureFrame() {
         alert("Nyalakan webcam terlebih dahulu.");
         return;
     }
-    autoScanFrame();
+    autoScanFrame(true);
 }
 
 // ─────────────────────────────────────────────────────────────

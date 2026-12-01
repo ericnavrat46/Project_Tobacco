@@ -23,9 +23,9 @@ Servo servoBinder;
 Servo servoFiller;
 
 // --- KONFIGURASI JARINGAN & SERVER FLASK ---
-const char* WIFI_SSID     = "NIKI";
-const char* WIFI_PASSWORD = "friend110";
-const char* SERVER_URL    = "http://172.28.81.119:5000/api/conveyor/latest";
+const char* WIFI_SSID     = "MUTIARA";
+const char* WIFI_PASSWORD = "M4m4p4p4";
+const char* SERVER_URL    = "http://192.168.18.6:5000/api/conveyor/latest";
 
 // --- KONFIGURASI PIN HARDWARE ---
 const int irPin       = D7;
@@ -70,10 +70,13 @@ int statusMesin = 0;
 // Variabel hasil klasifikasi yang sedang diproses (default aman: wrapper / diam)
 String kategoriSaatIni = "wrapper";
 float confidenceSaatIni = 0.0;
+long lastProcessedId = -1;            // ID klasifikasi terakhir yg sudah disortir agar tidak terpakai ulang
+unsigned long lastPollMillis = 0;     // Timer polling cepat selama konveyor berhenti
 
 // Prototipe fungsi
 void connectToWiFi();
-void classifyAndSendLeaf();
+bool classifyAndSendLeaf();
+void syncInitialLeafId();
 
 void setup() {
   Serial.begin(115200); // Pastikan Serial Monitor disetel ke 115200 baud
@@ -110,6 +113,8 @@ void loop() {
     statusSensorSebelumnya = LOW; // Kunci sensor
     statusMesin = 1;              // Konveyor BERHENTI (Tunggu pemindaian)
     timerMulai = millis();        // Mulai stopwatch
+    lastPollMillis = 0;
+    kategoriSaatIni = "wrapper";  // Reset aman sebelum hasil baru datang
     leafCounter++;
 
     Serial.printf("\n[CONVEYOR] Daun #%lu terdeteksi! Konveyor BERHENTI untuk pemindaian...\n", leafCounter);
@@ -126,11 +131,21 @@ void loop() {
   // 3. LOGIKA URUTAN MESIN (STATE MACHINE)
   // ==============================================================
 
-  // FASE 1: Konveyor BERHENTI (6 Detik) - beri waktu webcam scan + AI inference + simpan DB
-  // Timeline: 0-800ms (kamera stabil) -> 800-1800ms (web scan+inference) -> 6000ms (Wemos baca /latest)
+  // FASE 1: Konveyor BERHENTI - tunggu minimal 1.5s lalu polling tiap 400ms sampai ID BARU masuk (maks 6.5s)
   if (statusMesin == 1) {
-    if (millis() - timerMulai >= 6000) {
-      classifyAndSendLeaf();              // Ambil hasil deteksi webcam terbaru dari Flask
+    unsigned long elapsed = millis() - timerMulai;
+    bool gotNewResult = false;
+
+    if (elapsed >= 1500 && (lastPollMillis == 0 || millis() - lastPollMillis >= 400)) {
+      lastPollMillis = millis();
+      gotNewResult = classifyAndSendLeaf();
+    }
+
+    if (gotNewResult || elapsed >= 6500) {
+      if (!gotNewResult) {
+        kategoriSaatIni = "wrapper";
+        Serial.println("[HTTP] Timeout menunggu hasil klasifikasi baru -> Default aman: wrapper");
+      }
       timerMulai = millis();
 
       if (kategoriSaatIni == "binder") {
@@ -230,13 +245,15 @@ void loop() {
 
 // ==============================================================
 // 5. AMBIL HASIL KLASIFIKASI WEBCAM TERBARU DARI FLASK (GET)
+//    Return true hanya jika ada record ID BARU (belum pernah disortir)
 // ==============================================================
-void classifyAndSendLeaf() {
+bool classifyAndSendLeaf() {
   if (WiFi.status() != WL_CONNECTED) {
     Serial.println("[WARN] WiFi belum terkoneksi, gagal mengambil hasil dari Flask.");
-    return;
+    return false;
   }
 
+  bool isNew = false;
   WiFiClient client;
   HTTPClient http;
   if (http.begin(client, SERVER_URL)) {
@@ -246,24 +263,42 @@ void classifyAndSendLeaf() {
       StaticJsonDocument<2048> doc;
       DeserializationError err = deserializeJson(doc, payload);
 
-      // Pastikan parsing JSON berhasil dan field ada
       if (err) {
-        Serial.printf("[HTTP] Gagal parsing JSON (%s). Payload: %s\n", err.c_str(), payload.c_str());
-      } else if (doc["data"].containsKey("hasil_klasifikasi")) {
-        kategoriSaatIni = doc["data"]["hasil_klasifikasi"].as<String>();
-        kategoriSaatIni.toLowerCase();
-        // confidence_score optional, gunakan 0.0 bila tidak ada
-        confidenceSaatIni = doc["data"].containsKey("confidence_score")
-                              ? doc["data"]["confidence_score"].as<float>()
-                              : 0.0f;
-        Serial.printf("[HTTP] Hasil Webcam dari Flask: %s (%.1f%%)\n",
-                      kategoriSaatIni.c_str(), confidenceSaatIni * 100.0);
-      } else {
-        Serial.println("[HTTP] Data klasifikasi belum tersedia di Flask.");
+        Serial.printf("[HTTP] Gagal parsing JSON (%s).\n", err.c_str());
+      } else if (!doc["data"].isNull() && doc["data"].containsKey("id") && doc["data"].containsKey("hasil_klasifikasi")) {
+        long currentId = doc["data"]["id"].as<long>();
+        if (currentId > 0 && currentId != lastProcessedId) {
+          lastProcessedId = currentId;
+          kategoriSaatIni = doc["data"]["hasil_klasifikasi"].as<String>();
+          kategoriSaatIni.toLowerCase();
+          confidenceSaatIni = doc["data"].containsKey("confidence_score")
+                                ? doc["data"]["confidence_score"].as<float>()
+                                : 0.0f;
+          Serial.printf("[HTTP] Hasil BARU #%ld dari Flask: %s (%.1f%%)\n",
+                        currentId, kategoriSaatIni.c_str(), confidenceSaatIni * 100.0);
+          isNew = true;
+        }
       }
     } else {
       Serial.printf("[HTTP] Gagal GET dari Flask (%d): %s\n",
                     httpCode, http.errorToString(httpCode).c_str());
+    }
+    http.end();
+  }
+  return isNew;
+}
+
+void syncInitialLeafId() {
+  if (WiFi.status() != WL_CONNECTED) return;
+  WiFiClient client;
+  HTTPClient http;
+  if (http.begin(client, SERVER_URL)) {
+    if (http.GET() == HTTP_CODE_OK) {
+      StaticJsonDocument<2048> doc;
+      if (!deserializeJson(doc, http.getString()) && !doc["data"].isNull() && doc["data"].containsKey("id")) {
+        lastProcessedId = doc["data"]["id"].as<long>();
+        Serial.printf("[SYNC] ID awal disinkronkan: %ld\n", lastProcessedId);
+      }
     }
     http.end();
   }
@@ -289,6 +324,7 @@ void connectToWiFi() {
     Serial.print("[WiFi] IP Wemos: ");
     Serial.println(WiFi.localIP());
     Serial.printf("[HTTP] Target Server: %s\n", SERVER_URL);
+    syncInitialLeafId();
   } else {
     Serial.println("\n[WiFi] Koneksi gagal! Periksa nama/password WiFi.");
   }

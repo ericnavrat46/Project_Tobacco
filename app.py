@@ -6,7 +6,7 @@ from models.gudang import MonitoringGudang
 from models.klasifikasi import KlasifikasiDaun
 from routes.views import views_bp
 from routes.api_gudang import api_gudang_bp
-from routes.api_conveyor import api_conveyor_bp
+from routes.api_conveyor import api_conveyor_bp, warmup_model
 from routes.api_export import api_export_bp
 from routes.api_settings import api_settings_bp
 from routes.api_chatbot import api_chatbot_bp
@@ -108,9 +108,11 @@ def create_app(config_class=Config):
         except Exception as e:
             print(f"[DB Migration Warning] {e}")
 
-    # Jalankan MQTT worker (hindari duplikasi pada reloader debug Werkzeug)
+    # Jalankan MQTT worker & warm-up model AI (hindari duplikasi pada reloader debug Werkzeug)
     if not app.debug or os.environ.get('WERKZEUG_RUN_MAIN') == 'true':
         init_mqtt(app)
+        import threading
+        threading.Thread(target=warmup_model, args=(app,), daemon=True).start()
 
     return app
 

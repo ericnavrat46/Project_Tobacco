@@ -16,7 +16,7 @@ def _allowed_file(filename):
 
 
 
-def _detect_leaf_contour_and_edges(img_cv):
+def _detect_leaf_contour_and_edges(img_cv, is_webcam=False):
     """
     Mendeteksi daun tembakau di atas latar belakang putih menggunakan pipeline Grayscale + Thresholding.
 
@@ -27,7 +27,7 @@ def _detect_leaf_contour_and_edges(img_cv):
        - Background putih (terang) -> Hitam (0)
        - Objek daun tembakau (gelap) -> Putih (255)
     4. Morphological Operation (Closing kernel 11x11 untuk tutup celah internal daun + Opening)
-    5. Contour Detection + Bounding Box (Ambil kontur daun terbesar)
+    5. Contour Detection + Filter Geometri, Pinggiran Frame, Kontras & Warna Organik Daun
     6. ROI + Contour (Crop area daun bergaris neon emerald)
 
     Return: (img_annotated, edge_detected, contour_count, leaf_area_ratio, leaf_bbox, largest_contour)
@@ -64,43 +64,94 @@ def _detect_leaf_contour_and_edges(img_cv):
         kernel_open = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
         clean_mask = cv2.morphologyEx(closing_mask, cv2.MORPH_OPEN, kernel_open, iterations=1)
 
-        # ── Tahap 5: Contour Detection + Bounding Box ──
+        # ── Tahap 5: Contour Detection + Filter Pinggiran & Geometri ──
         contours, _ = cv2.findContours(clean_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
 
         annotated = img_cv.copy()
         valid_contours = []
         total_leaf_area = 0.0
 
-        # Minimal 2% dari luas frame agar tidak ter-trigger debu kecil
-        min_area = total_pixels * 0.02
+        # Minimal 3.5% dari luas frame agar debu kecil/strip pinggiran (3.3%) tidak terdeteksi,
+        # namun daun filler kecil tetap tertangkap.
+        min_area = total_pixels * 0.035
+        edge_margin_x = max(8, int(w * 0.02))
+        edge_margin_y = max(8, int(h * 0.02))
+
+        is_color_photo = is_webcam or (
+            float(np.mean(np.abs(img_cv[:, :, 2].astype(np.int16) - img_cv[:, :, 0].astype(np.int16)))) > 2.5
+        )
+        hsv_img = cv2.cvtColor(img_cv, cv2.COLOR_BGR2HSV) if is_color_photo else None
+
         for c in contours:
             area = cv2.contourArea(c)
-            if area >= min_area:
-                valid_contours.append(c)
-                total_leaf_area += area
+            if area < min_area:
+                continue
+
+            bx, by, bw, bh = cv2.boundingRect(c)
+            # Tolak objek terlalu tipis/sempit (kabel, garis, atau tepi sabuk)
+            if bw < int(w * 0.10) or bh < int(h * 0.10):
+                continue
+
+            # Tolak strip sempit yang menempel di tepi bingkai kamera (rel/meja di luar sabuk putih)
+            touches_left = bx <= edge_margin_x
+            touches_right = (bx + bw) >= (w - edge_margin_x)
+            touches_top = by <= edge_margin_y
+            touches_bottom = (by + bh) >= (h - edge_margin_y)
+
+            if (touches_left or touches_right) and bw < int(w * 0.22):
+                continue
+            if (touches_top or touches_bottom) and bh < int(h * 0.22):
+                continue
+
+            # Tolak bingkai gelap berbentuk huruf U / L yang melingkupi tepi luar kertas putih
+            bbox_area = float(max(1, bw * bh))
+            extent = area / bbox_area
+            if (touches_left and touches_right) and extent < 0.25:
+                continue
+            if (touches_top and touches_bottom) and extent < 0.25 and bw > int(w * 0.75):
+                continue
+
+            # Evaluasi kontras kecerahan & warna organik PER KONTUR
+            # (agar bingkai konveyor abu-abu/hitam yang lebih luas dari daun dilewati,
+            # tidak menggagalkan kontur daun asli di tengah frame!)
+            mask_check = np.zeros((h, w), dtype=np.uint8)
+            cv2.drawContours(mask_check, [c], -1, 255, -1)
+            obj_sel = mask_check == 255
+            bg_sel = mask_check == 0
+
+            obj_med_gray = float(np.median(gray[obj_sel]))
+            bg_med_gray = float(np.median(gray[bg_sel])) if np.any(bg_sel) else 255.0
+
+            if obj_med_gray > 155.0 or (np.sum(bg_sel) > 100 and (bg_med_gray - obj_med_gray) < 35.0):
+                continue
+
+            if is_color_photo:
+                med_sat = float(np.median(hsv_img[:, :, 1][obj_sel]))
+                warm_pct = float(np.mean(
+                    (img_cv[:, :, 2][obj_sel].astype(np.int16) - img_cv[:, :, 0][obj_sel].astype(np.int16)) >= 8
+                ))
+                if med_sat < 25.0 and warm_pct < 0.20:
+                    continue
+
+            valid_contours.append(c)
+            total_leaf_area += area
+
+        if not valid_contours:
+            return img_cv, False, 0, 0.0, None, None
+
+        largest_contour = max(valid_contours, key=cv2.contourArea)
 
         leaf_area_ratio = round(total_leaf_area / total_pixels, 4) if total_pixels > 0 else 0.0
-        edge_detected = len(valid_contours) > 0
-        leaf_bbox = None
-        largest_contour = None
+        edge_detected = True
 
-        if edge_detected:
-            # ── Tahap 6: ROI + Contour ──
-            largest_contour = max(valid_contours, key=cv2.contourArea)
+        # ── Tahap 6: ROI + Contour ──
+        # Gambar garis tepi neon emerald (BGR: 0, 255, 100) tebal 3px di sekeliling daun
+        # (tanpa teks / kotak mepet tepi agar hasil crop arsip terlihat bersih dan rapi)
+        cv2.drawContours(annotated, [largest_contour], -1, (0, 255, 100), 3)
 
-            # Gambar garis tepi neon emerald (BGR: 0, 255, 100) tebal 3px di sekeliling daun
-            cv2.drawContours(annotated, [largest_contour], -1, (0, 255, 100), 3)
-
-            # Bounding box daun
-            bx, by, bw, bh = cv2.boundingRect(largest_contour)
-            leaf_bbox = (bx, by, bw, bh)
-            cv2.rectangle(annotated, (bx, by), (bx + bw, by + bh), (255, 180, 0), 2)
-            cv2.putText(
-                annotated,
-                f"DAUN TERDETEKSI ({int(leaf_area_ratio * 100)}%)",
-                (bx, max(25, by - 8)),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 100), 2, cv2.LINE_AA
-            )
+        # Bounding box daun
+        bx, by, bw, bh = cv2.boundingRect(largest_contour)
+        leaf_bbox = (bx, by, bw, bh)
 
         return annotated, edge_detected, len(valid_contours), leaf_area_ratio, leaf_bbox, largest_contour
     except Exception:
@@ -516,12 +567,28 @@ def predict_conveyor():
         img_cv = cv2.imdecode(np_arr, cv2.IMREAD_COLOR)
 
         # 3. Terapkan Segmentasi Grayscale + Otsu Thresholding untuk Mendeteksi Kontur Daun
-        annotated_img, has_edge, contour_count, leaf_ratio, leaf_bbox, largest_contour = _detect_leaf_contour_and_edges(img_cv)
+        is_webcam = str(request.form.get('source', '')).strip().lower() == 'webcam'
+        check_only = str(request.form.get('check_only', '')).strip() == '1'
+        annotated_img, has_edge, contour_count, leaf_ratio, leaf_bbox, largest_contour = _detect_leaf_contour_and_edges(
+            img_cv, is_webcam=is_webcam
+        )
+
+        # Mode pengecekan cepat (cek apakah konveyor sudah kosong tanpa inferensi AI / simpan file)
+        if check_only:
+            has_leaf = bool(has_edge and leaf_ratio >= 0.035 and largest_contour is not None)
+            return jsonify({
+                "success": True,
+                "data": {
+                    "has_leaf": has_leaf,
+                    "rasio_area_daun": leaf_ratio
+                },
+                "message": "Daun masih terdeteksi" if has_leaf else "Konveyor kosong"
+            }), 200
 
         # ================================================================
-        # 0. CEK JIKA BACKGROUND KOSONG (TIDAK ADA DAUN)
+        # 0. CEK JIKA BACKGROUND KOSONG / BUKAN DAUN
         # ================================================================
-        if not has_edge or leaf_ratio < 0.015 or largest_contour is None:
+        if not has_edge or leaf_ratio < 0.035 or largest_contour is None:
             return jsonify({
                 "success": True,
                 "data": {
@@ -553,10 +620,10 @@ def predict_conveyor():
         white_bg = np.full_like(img_cv, 255)
         leaf_on_white = np.where(mask_c[:,:,None] == 255, img_cv, white_bg)
 
-        # Hitung koordinat kotak potong (Crop ROI) dengan sedikit margin
+        # Hitung koordinat kotak potong (Crop ROI) dengan margin lega agar daun utuh tidak terpotong
         bx, by, bw, bh = leaf_bbox
-        pad_x = max(10, int(bw * 0.05))
-        pad_y = max(10, int(bh * 0.05))
+        pad_x = max(16, int(bw * 0.08))
+        pad_y = max(16, int(bh * 0.08))
         y1 = max(0, by - pad_y)
         y2 = min(img_cv.shape[0], by + bh + pad_y)
         x1 = max(0, bx - pad_x)
@@ -629,8 +696,8 @@ def predict_conveyor():
                     'wrapper': round(float(preds[2]), 4)
                 }
 
-                # Confidence threshold: jika keyakinan >= 45%, tetapkan kategori
-                if raw_conf >= 0.45:
+                # Confidence threshold: jika keyakinan >= 65%, tetapkan kategori
+                if raw_conf >= 0.65:
                     hasil = keras_classes[pred_idx]
                     confidence = round(raw_conf, 4)
                 else:
@@ -644,6 +711,31 @@ def predict_conveyor():
             hasil = 'binder'
             confidence = 0.8800
             probabilities = {'filler': 0.05, 'binder': 0.88, 'wrapper': 0.07}
+
+        # Jika keyakinan terlalu rendah ('unknown'), jangan simpan ke database agar tidak mengotori riwayat & /latest
+        if hasil == 'unknown':
+            return jsonify({
+                "success": True,
+                "data": {
+                    "id": 0,
+                    "hasil_klasifikasi": "unknown",
+                    "confidence_score": confidence,
+                    "confidence_percent": round(confidence * 100, 2),
+                    "gambar_url": f"/static/{gambar_path}" if gambar_path else None,
+                    "has_vector": False,
+                    "kualitas": "Bukan Daun / Kurang Jelas",
+                    "message": "Objek tidak dikenali sebagai daun tembakau dengan keyakinan cukup.",
+                    "probabilities": probabilities,
+                    "garis_tepi": {
+                        'terdeteksi': has_edge,
+                        'jumlah_kontur': contour_count,
+                        'rasio_area_daun': leaf_ratio
+                    },
+                    "timestamp_display": datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+                    "db_status": "Dilewati (Keyakinan Rendah)"
+                },
+                "message": f"Objek diabaikan (keyakinan {confidence*100:.1f}% < 65%)."
+            }), 200
 
         # ================================================================
         # 3. SIMPAN LANGSUNG KE DATABASE & KEMBALIKAN MUTU

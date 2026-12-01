@@ -17,7 +17,7 @@ import sys
 import json
 import random
 import cv2
-import joblib
+
 import numpy as np
 import matplotlib.pyplot as plt
 from PIL import Image, ImageEnhance
@@ -67,6 +67,10 @@ def find_sample_images():
             
         df = pd.read_csv(csv_path)
         for _, row in df.iterrows():
+            # Skip file salinan augmentasi agar mendapat gambar asli terbaik
+            if 'Copy' in str(row['filename']):
+                continue
+                
             label_key = None
             if 'kategori' in row:
                 kat = str(row['kategori']).lower()
@@ -153,7 +157,7 @@ def generate_pipeline_stages(sample_info):
 
     img_blur = cv2.GaussianBlur(
         img_gray,
-        (7, 7),
+        (5, 5),
         0
     )
 
@@ -174,26 +178,27 @@ def generate_pipeline_stages(sample_info):
     # 4. MORPHOLOGICAL OPERATION
     # =========================================
 
-    KERNEL_SIZE = 15
-
-    kernel = np.ones(
-        (KERNEL_SIZE, KERNEL_SIZE),
-        np.uint8
+    # Kernel ellipse lebih halus agar detail tepi daun tidak hilang
+    kernel_close = cv2.getStructuringElement(
+        cv2.MORPH_ELLIPSE, (7, 7)
+    )
+    kernel_open = cv2.getStructuringElement(
+        cv2.MORPH_ELLIPSE, (5, 5)
     )
 
-    # Closing untuk menutup lubang dan celah kecil
+    # Closing untuk menutup lubang dan celah kecil di dalam daun
     closing_mask = cv2.morphologyEx(
         binary_mask,
         cv2.MORPH_CLOSE,
-        kernel,
-        iterations=3
+        kernel_close,
+        iterations=2
     )
 
-    # Opening untuk mengurangi noise kecil
+    # Opening untuk mengurangi noise kecil di background
     clean_mask = cv2.morphologyEx(
         closing_mask,
         cv2.MORPH_OPEN,
-        kernel,
+        kernel_open,
         iterations=1
     )
 
@@ -313,7 +318,7 @@ def generate_pipeline_stages(sample_info):
         (
             img_gray,
             "2. Grayscale & Blur",
-            "Konversi BGR ke Grayscale + Gaussian Blur 7x7",
+            "Konversi BGR ke Grayscale + Gaussian Blur 5x5",
             "gray"
         ),
         (
@@ -325,7 +330,7 @@ def generate_pipeline_stages(sample_info):
         (
             clean_mask,
             "4. Morphological Operation",
-            "Closing 3 iterasi + Opening 1 iterasi",
+            "Closing (Ellipse 7x7, 2 iter) + Opening (Ellipse 5x5, 1 iter)",
             "gray"
         ),
         (
@@ -666,8 +671,8 @@ def main():
         
     print(f"[INFO] Sampel gambar ditemukan untuk kelas: {list(samples.keys())}")
     
-    # 1. Tahapan Pipeline
-    ref_sample = samples.get("High Quality") or list(samples.values())[0]
+    # 1. Tahapan Pipeline — gunakan sampel Binder (Medium Quality) untuk demo
+    ref_sample = samples.get("Medium Quality") or samples.get("High Quality") or list(samples.values())[0]
     generate_pipeline_stages(ref_sample)
     
     # 2. Perbandingan 3 Mutu Daun
