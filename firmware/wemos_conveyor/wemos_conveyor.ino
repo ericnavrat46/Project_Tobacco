@@ -23,9 +23,9 @@ Servo servoBinder;
 Servo servoFiller;
 
 // --- KONFIGURASI JARINGAN & SERVER FLASK ---
-const char* WIFI_SSID     = "MUTIARA";
-const char* WIFI_PASSWORD = "M4m4p4p4";
-const char* SERVER_URL    = "http://192.168.18.7:5000/api/conveyor/latest";
+const char* WIFI_SSID     = "NIKI";
+const char* WIFI_PASSWORD = "friend110";
+const char* SERVER_URL    = "http://172.28.81.119:5000/api/conveyor/latest";
 
 // --- KONFIGURASI PIN HARDWARE ---
 const int irPin       = D7;
@@ -137,23 +137,34 @@ void loop() {
         // Binder: servo bergerak ke 180 duluan sebelum konveyor jalan
         writeServoBinder270(BINDER_DORONG);
         statusMesin = 2;
-        Serial.println("[SERVO] Binder terdeteksi -> Servo 1 (D1) ke 180 duluan, konveyor tunggu 2000ms...");
+        Serial.println("[SERVO] Binder terdeteksi -> Servo 1 (D1) ke 180 duluan, konveyor tunggu 1000ms...");
       } else if (kategoriSaatIni == "filler") {
+        // Filler: servo bergerak ke 180 duluan sebelum konveyor jalan (sama seperti binder)
+        writeServoFiller270(FILLER_DORONG);
         statusMesin = 2;
-        Serial.println("[CONVEYOR] Selesai pindai (Filler)! Konveyor JALAN membawa daun ke servo...");
+        Serial.println("[SERVO] Filler terdeteksi -> Servo 2 (D2) ke 180 duluan, konveyor tunggu 1500ms...");
       } else {
         // Wrapper / unknown: kedua servo diam, konveyor langsung lanjut
-        statusMesin = 0;
+        statusMesin = 2;
         Serial.println("[SERVO] Wrapper -> Lolos (Kedua servo diam).");
       }
     }
   }
 
-  // FASE 2:
-  // - Binder: konveyor masih BERHENTI 1000ms (1 detik) agar servo selesai di 180 duluan sebelum daun jalan
-  // - Filler: konveyor JALAN 800ms membawa daun mendekati servo
+  // FASE 2: Konveyor BERHENTI menunggu servo siap
+  // - Binder: 1000ms (1 detik)
+  // - Filler: 1500ms (1,5 detik)
+  // - Wrapper: 100ms (transisi singkat agar tidak tersendat)
   else if (statusMesin == 2) {
-    unsigned long durasiFase2 = (kategoriSaatIni == "binder") ? 1000UL : 800UL;
+    unsigned long durasiFase2;
+    if (kategoriSaatIni == "binder") {
+      durasiFase2 = 1000UL;
+    } else if (kategoriSaatIni == "filler") {
+      durasiFase2 = 1500UL;
+    } else {
+      durasiFase2 = 100UL;  // Wrapper: transisi singkat lalu langsung jalan normal
+    }
+
     if (millis() - timerMulai >= durasiFase2) {
       timerMulai = millis();
 
@@ -161,32 +172,21 @@ void loop() {
         statusMesin = 3;
         Serial.println("[CONVEYOR] Servo Binder sudah di 180 -> Konveyor JALAN membawa daun ke palang.");
       } else if (kategoriSaatIni == "filler") {
-        statusMesin = 5;
-        Serial.printf("[SERVO] Tiba di area servo (%s, %lums) -> Servo diam dulu sebelum gerak...\n",
-                      kategoriSaatIni.c_str(), durasiFase2);
+        statusMesin = 3;
+        Serial.println("[CONVEYOR] Servo Filler sudah di 180 -> Konveyor JALAN membawa daun ke palang.");
       } else {
-        statusMesin = 0;
-      }
-    }
-  }
-
-  // FASE 2B: (Khusus Filler) Servo Diam Dulu 1,4 Detik sebelum Bergerak ke 180
-  else if (statusMesin == 5) {
-    if (millis() - timerMulai >= 1400) {
-      statusMesin = 3;
-      timerMulai = millis();
-
-      if (kategoriSaatIni == "filler") {
-        writeServoFiller270(FILLER_DORONG);
-        Serial.println("[SERVO] Filler -> Servo 2 (D2) ke 180 derajat.");
+        // Wrapper: masuk ke Fase 4 (cooldown 500ms, konveyor JALAN)
+        // agar daun wrapper sempat melewati sensor IR sebelum sensor aktif kembali
+        statusMesin = 4;
+        Serial.println("[CONVEYOR] Wrapper lolos -> Cooldown 500ms agar daun lewati sensor IR.");
       }
     }
   }
 
   // FASE 3: Tahan Posisi 180 (Konveyor JALAN) lalu Kembali ke 0
-  // Binder ditahan 1500ms agar daun sempat terdorong palang, Filler ditahan 1000ms
+  // Binder ditahan 2000ms, Filler ditahan 1000ms
   else if (statusMesin == 3) {
-    unsigned long durasiTahan = (kategoriSaatIni == "binder") ? 1500UL : 1000UL;
+    unsigned long durasiTahan = (kategoriSaatIni == "binder") ? 2000UL : 4000UL;
     if (millis() - timerMulai >= durasiTahan) {
       statusMesin = 4;
       if (kategoriSaatIni == "binder") {
@@ -199,9 +199,12 @@ void loop() {
     }
   }
 
-  // FASE 4: Servo Kembali Posisi Diam (Konveyor TETAP JALAN)
+  // FASE 4: Cooldown (Konveyor TETAP JALAN, sensor IR tidak dicek)
+  // Wrapper: 2000ms agar daun sempat melewati sensor IR
+  // Binder/Filler: 500ms (servo kembali ke posisi diam)
   else if (statusMesin == 4) {
-    if (millis() - timerMulai >= 500) {   // Lama proses palang kembali
+    unsigned long cooldown = (kategoriSaatIni != "binder" && kategoriSaatIni != "filler") ? 2000UL : 500UL;
+    if (millis() - timerMulai >= cooldown) {
       statusMesin = 0;                    // Kembali ke mode normal
       Serial.println("[CONVEYOR] Siklus selesai. Siap menerima daun berikutnya.\n");
     }
@@ -209,13 +212,12 @@ void loop() {
 
   // ==============================================================
   // 4. PENGGERAK KONVEYOR (STEPPER MOTOR)
-  // Konveyor BERHENTI di status 1, dan di status 2 khusus Binder (saat servo gerak duluan).
+  // Konveyor BERHENTI di status 1 dan status 2 (servo gerak duluan).
+  // Sisanya JALAN TERUS.
   // ==============================================================
   bool konveyorJalan = (statusMesin == 0) ||
-                       (statusMesin == 2 && kategoriSaatIni != "binder") ||
                        (statusMesin == 3) ||
-                       (statusMesin == 4) ||
-                       (statusMesin == 5);
+                       (statusMesin == 4);
   if (konveyorJalan) {
     for (int i = 0; i < 5; i++) {
       digitalWrite(stepPin, HIGH);
