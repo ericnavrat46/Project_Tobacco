@@ -130,6 +130,10 @@ def _detect_leaf_contour_and_edges(img_cv, is_webcam=False):
                 warm_pct = float(np.mean(
                     (img_cv[:, :, 2][obj_sel].astype(np.int16) - img_cv[:, :, 0][obj_sel].astype(np.int16)) >= 8
                 ))
+                # Pada kamera live, bayangan abu-abu / sambungan belt punya saturasi rendah (< 40),
+                # sedangkan daun tembakau asli saturasinya tinggi (~120-160).
+                if is_webcam and med_sat < 40.0:
+                    continue
                 if med_sat < 25.0 and warm_pct < 0.20:
                     continue
 

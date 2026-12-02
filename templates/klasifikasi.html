@@ -642,7 +642,7 @@ function renderLiveLeafEdges(now) {
                 const minC = Math.min(r, g, b);
                 const sat = maxC > 0 ? (maxC - minC) / maxC : 0;
 
-                if ((gray <= 165) && (gray >= 15) && (sat >= 0.10 || (r - b) >= 8)) {
+                if ((gray <= 165) && (gray >= 15) && sat >= 0.16) {
                     mask[p] = 1;
                     leafPixelCount++;
                 }
@@ -819,7 +819,7 @@ function inspectFrameMotionAndLeaf() {
                 const maxC = Math.max(r, g, b);
                 const minC = Math.min(r, g, b);
                 const sat = maxC > 0 ? (maxC - minC) / maxC : 0;
-                if (gray <= 165 && gray >= 15 && (sat >= 0.10 || (r - b) >= 8)) {
+                if (gray <= 165 && gray >= 15 && sat >= 0.16) {
                     leafPixels++;
                 }
             }
