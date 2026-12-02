@@ -1,11 +1,16 @@
 /*****************************************************************
  *  ESP32 TobaccoGuard – Kontrol Kipas Gudang via MQTT
  *
+ *  STARTUP:
+ *    1. Self-test LCD, Buzzer (beep 100ms), dan Relay Kipas (300ms)
+ *    2. Warm-up koil MQ (20s) -> nilai gas ditahan 0
+ *    3. Auto-kalibrasi baseline udara bersih MQ (5s) -> nilai gas ditahan 0
+ *
  *  AUTO MODE:
- *    1. Gas >= gas_threshold                -> Buzzer ON, Kipas ON (respons asap)
- *    2. Sensor DHT22 gagal dibaca           -> Kipas OFF (pengamanan + peringatan)
- *    3. Suhu < suhu_min atau Hum < hum_min  -> Kipas OFF
- *    4. Suhu > suhu_max atau Hum > hum_max  -> Kipas ON
+ *    1. Gas >= gas_threshold                -> Buzzer ON, Kipas ON
+ *    2. Sensor DHT22 gagal dibaca           -> Kipas OFF (pengamanan)
+ *    3. Suhu < min atau Hum < min           -> Kipas OFF
+ *    4. Suhu > max atau Hum > max           -> Kipas ON
  *    5. Suhu & Hum dalam rentang optimal    -> Kipas OFF
  *
  *  MANUAL MODE:
@@ -20,98 +25,95 @@
 #include <ArduinoJson.h>
 
 // =============================================================
-// 1. Wi-Fi & MQTT Broker
-//    Jika memakai HiveMQ Docker lokal, ganti ke IP PC Anda (misal "192.168.18.6")
+// 1. Konfigurasi Wi-Fi, MQTT & Pin Hardware
 // =============================================================
-const char* WIFI_SSID     = "MUTIARA";
-const char* WIFI_PASSWORD = "M4m4p4p4";
-
-const char* MQTT_BROKER   = "broker.hivemq.com";
-const int   MQTT_PORT     = 1883;
-
+const char* WIFI_SSID            = "MUTIARA";
+const char* WIFI_PASSWORD        = "M4m4p4p4";
+const char* MQTT_BROKER          = "broker.hivemq.com";
+const int   MQTT_PORT            = 1883;
 const char* TOPIC_GUDANG_SENSOR  = "tobaccoguard/gudang/sensor";
 const char* TOPIC_GUDANG_CONTROL = "tobaccoguard/gudang/fan_state";
 
-WiFiClient espClient;
-PubSubClient mqttClient(espClient);
-
-// =============================================================
-// 2. LCD I2C
-// =============================================================
-LiquidCrystal_I2C lcd(0x27, 16, 2);
-
-// =============================================================
-// 3. Pin ESP32
-// =============================================================
 #define MQ_PIN       34
 #define DHTPIN       14
 #define BUZZER_PIN   13
 #define FAN_PIN      26
 #define SDA_PIN      32
 #define SCL_PIN      33
+#define DHTTYPE      DHT22
+#define BUZZER_ON    LOW
+#define BUZZER_OFF   HIGH
 
 // =============================================================
-// 4. DHT22
+// 2. Parameter Kalibrasi Setiap Komponen Gudang
 // =============================================================
-#define DHTTYPE DHT22
+const float TEMP_OFFSET           = 0.0;   // Koreksi kalibrasi DHT22 (°C) terhadap termometer standar
+const float HUM_OFFSET            = 0.0;   // Koreksi kalibrasi DHT22 (%RH) terhadap higrometer standar
+const int   GAS_CLEAN_REF         = 400;   // Nilai dasar gas di udara bersih (aman < gas_min 1050)
+const unsigned long MQ_WARMUP_MS  = 20000; // Pemanasan awal koil MQ (20 detik)
+const unsigned long MQ_CALIB_MS   = 5000;  // Pengambilan baseline udara bersih (5 detik pasca warm-up)
+
+const unsigned long SENSOR_INTERVAL_MS    = 1000;
+const unsigned long RECONNECT_INTERVAL_MS = 3000;
+
+WiFiClient espClient;
+PubSubClient mqttClient(espClient);
+LiquidCrystal_I2C lcd(0x27, 16, 2);
 DHT dht(DHTPIN, DHTTYPE);
 
 // =============================================================
-// 5. Logika pin relay (active-LOW + Open-Drain untuk relay 5V)
-//    ON  -> OUTPUT LOW (tarik ke GND)
-//    OFF -> INPUT (Hi-Z / lepas seperti kabel dicabut)
-//           agar tegangan 5V relay tidak bocor ke GPIO 3.3V
+// 3. Threshold & State Global
 // =============================================================
-#define BUZZER_ON  LOW
-#define BUZZER_OFF HIGH
+float thresholdSuhuMin       = 25.0;
+float thresholdSuhuMax       = 30.0;
+float thresholdKelembapanMin = 40.0;
+float thresholdKelembapanMax = 50.0;
+int   thresholdGasMin        = 1050;
+int   thresholdGas           = 1500;
 
+unsigned long prevSensorMillis     = 0;
+unsigned long lastReconnectAttempt = 0;
+
+float lastTempC      = 0.0;
+float lastHumidity   = 0.0;
+bool  hasFirstDht    = false;
+int   lastGasValue   = 0;
+
+long  gasCalibSum    = 0;
+int   gasCalibCount  = 0;
+int   gasBaseline    = 0;
+bool  gasCalibrated  = false;
+
+bool  manualMode     = false;
+bool  fanStateManual = false;
+bool  autoFanState   = false;
+
+// Relay 5V: Open-Drain (OUTPUT LOW = ON, INPUT Hi-Z = OFF agar aman untuk GPIO 3.3V)
 void setFanPin(bool on) {
   if (on) {
     pinMode(FAN_PIN, OUTPUT);
-    digitalWrite(FAN_PIN, LOW);   // Tarik ke GND -> Relay ON
+    digitalWrite(FAN_PIN, LOW);
   } else {
-    pinMode(FAN_PIN, INPUT);      // Mode Hi-Z -> Relay OFF (putus arus dari 5V)
+    pinMode(FAN_PIN, INPUT);
   }
 }
 
-// =============================================================
-// 6. Threshold default (otomatis ter-update via MQTT dari web)
-// =============================================================
-float thresholdSuhuMin       = 25.0;   // Batas bawah suhu
-float thresholdSuhuMax       = 30.0;   // Batas atas suhu
-float thresholdKelembapanMin = 40.0;   // Batas bawah kelembapan
-float thresholdKelembapanMax = 50.0;   // Batas atas kelembapan
-int   thresholdGasMin        = 1050;   // Batas bawah gas
-int   thresholdGas           = 1500;   // Batas bahaya gas/asap
+int readGasSmoothed() {
+  long total = 0;
+  for (int i = 0; i < 10; i++) {
+    total += analogRead(MQ_PIN);
+    delay(2);
+  }
+  return (int)(total / 10);
+}
 
 // =============================================================
-// 7. Timer
-// =============================================================
-unsigned long previousMillisSensor    = 0;
-unsigned long lastMqttReconnectAttempt  = 0;
-const unsigned long sensorInterval    = 1000;  // Kirim sensor tiap 1 detik
-const unsigned long reconnectInterval = 3000;  // Coba konek MQTT ulang tiap 3 detik
-
-// =============================================================
-// 8. Variabel global
-// =============================================================
-float lastTempC      = 0.0;
-float lastHumidity   = 0.0;
-int   lastGasValue   = 0;
-bool  lastGasDanger  = false;
-
-bool  manualMode     = false;   // false = AUTO, true = MANUAL
-bool  fanStateManual = false;   // status fan saat MANUAL (true=ON)
-bool  autoFanState   = false;   // status fan saat AUTO
-
-// =============================================================
-// 9. Koneksi Wi-Fi
+// 4. Koneksi Wi-Fi & MQTT
 // =============================================================
 void connectWiFi() {
   if (WiFi.status() == WL_CONNECTED) return;
 
-  Serial.print("[WiFi] Connecting to ");
-  Serial.println(WIFI_SSID);
+  Serial.printf("[WiFi] Connecting to %s", WIFI_SSID);
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(false);
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
@@ -121,179 +123,138 @@ void connectWiFi() {
     delay(250);
     Serial.print('.');
   }
-
   if (WiFi.status() == WL_CONNECTED) {
-    Serial.println("\n[WiFi] Connected! IP:");
+    Serial.print("\n[WiFi] Connected! IP: ");
     Serial.println(WiFi.localIP());
   } else {
     Serial.println("\n[WiFi] Failed - will retry later");
   }
 }
 
-// =============================================================
-// 10. Callback MQTT (menerima setting & perintah dari Web secara real-time)
-// =============================================================
 void mqttCallback(char* topic, byte* payload, unsigned int length) {
-  String body;
-  body.reserve(length + 1);
-  for (unsigned int i = 0; i < length; i++) {
-    body += (char)payload[i];
-  }
-
-  Serial.println("[MQTT RX] " + body);
-
   StaticJsonDocument<384> doc;
-  DeserializationError err = deserializeJson(doc, body);
+  DeserializationError err = deserializeJson(doc, payload, length);
   if (err) {
     Serial.printf("[JSON] Parse error: %s\n", err.c_str());
     return;
   }
 
-  // --- Update threshold dari server ---
-  if (doc.containsKey("suhu_min"))
-    thresholdSuhuMin = doc["suhu_min"].as<float>();
-  if (doc.containsKey("suhu_max"))
-    thresholdSuhuMax = doc["suhu_max"].as<float>();
-  if (doc.containsKey("kelembapan_min"))
-    thresholdKelembapanMin = doc["kelembapan_min"].as<float>();
-  if (doc.containsKey("kelembapan_max"))
-    thresholdKelembapanMax = doc["kelembapan_max"].as<float>();
-  if (doc.containsKey("gas_min"))
-    thresholdGasMin = doc["gas_min"].as<int>();
-  if (doc.containsKey("gas_threshold"))
-    thresholdGas = doc["gas_threshold"].as<int>();
+  if (doc.containsKey("suhu_min"))       thresholdSuhuMin       = doc["suhu_min"].as<float>();
+  if (doc.containsKey("suhu_max"))       thresholdSuhuMax       = doc["suhu_max"].as<float>();
+  if (doc.containsKey("kelembapan_min")) thresholdKelembapanMin = doc["kelembapan_min"].as<float>();
+  if (doc.containsKey("kelembapan_max")) thresholdKelembapanMax = doc["kelembapan_max"].as<float>();
+  if (doc.containsKey("gas_min"))        thresholdGasMin        = doc["gas_min"].as<int>();
+  if (doc.containsKey("gas_threshold"))  thresholdGas           = doc["gas_threshold"].as<int>();
 
-  // --- Update mode ---
-  const char* modeCmd = doc["mode"];
   bool modeChanged = false;
-  if (modeCmd) {
+  if (const char* modeCmd = doc["mode"]) {
     bool newManual = (strcasecmp(modeCmd, "MANUAL") == 0);
     if (newManual != manualMode) {
       manualMode = newManual;
       modeChanged = true;
+      if (manualMode) autoFanState = false;
+      else            fanStateManual = false;
       Serial.printf("[Mode] -> %s\n", manualMode ? "MANUAL" : "AUTO");
-      if (manualMode) {
-        autoFanState = false;
-      } else {
-        fanStateManual = false;
-      }
     }
   }
 
-  // --- Update fan (hanya berlaku saat MANUAL) ---
   const char* fanCmd = doc["fan"];
   if (fanCmd && manualMode) {
-    bool newFanState = (strcasecmp(fanCmd, "ON") == 0);
-    if (modeChanged || newFanState != fanStateManual) {
-      fanStateManual = newFanState;
+    bool newFan = (strcasecmp(fanCmd, "ON") == 0);
+    if (modeChanged || newFan != fanStateManual) {
+      fanStateManual = newFan;
       setFanPin(fanStateManual);
-      Serial.printf("[Fan MANUAL] -> %s (%s)\n",
-                    fanStateManual ? "ON" : "OFF",
-                    fanStateManual ? "OUTPUT LOW" : "INPUT Hi-Z");
+      Serial.printf("[Fan MANUAL] -> %s\n", fanStateManual ? "ON" : "OFF");
     }
   }
 }
 
-// =============================================================
-// 11. Reconnect MQTT (non-blocking cooldown)
-// =============================================================
 void ensureMQTTConnected() {
-  if (WiFi.status() != WL_CONNECTED) return;
-  if (mqttClient.connected()) return;
+  if (WiFi.status() != WL_CONNECTED || mqttClient.connected()) return;
 
   unsigned long now = millis();
-  if (now - lastMqttReconnectAttempt < reconnectInterval) return;
-  lastMqttReconnectAttempt = now;
+  if (now - lastReconnectAttempt < RECONNECT_INTERVAL_MS) return;
+  lastReconnectAttempt = now;
 
   String clientId = "ESP32-Gudang-" + String((uint32_t)ESP.getEfuseMac(), HEX);
-  Serial.printf("[MQTT] Menghubungkan ke %s:%d...\n", MQTT_BROKER, MQTT_PORT);
-
   if (mqttClient.connect(clientId.c_str())) {
-    Serial.println("[MQTT] Terhubung!");
     mqttClient.subscribe(TOPIC_GUDANG_CONTROL, 1);
-    Serial.printf("[MQTT] Subscribed: %s\n", TOPIC_GUDANG_CONTROL);
+    Serial.printf("[MQTT] Connected & Subscribed: %s\n", TOPIC_GUDANG_CONTROL);
   } else {
     Serial.printf("[MQTT] Gagal konek (rc=%d)\n", mqttClient.state());
   }
 }
 
-// =============================================================
-// 12. Publish data sensor ke MQTT
-// =============================================================
-void publishSensorData(float suhu, float kelembapan, int gas,
-                       bool fanOn, bool alarmOn) {
+void publishSensorData(float suhu, float hum, int gas, bool fanOn, bool alarmOn) {
   if (!mqttClient.connected()) return;
 
-  String payload = "{";
-  payload += "\"suhu\":" + String(isnan(suhu) ? 0.0 : suhu, 1) + ",";
-  payload += "\"kelembapan\":" + String(isnan(kelembapan) ? 0.0 : kelembapan, 1) + ",";
-  payload += "\"gas\":" + String(gas) + ",";
-  payload += "\"status_fan\":" + String(fanOn ? "true" : "false") + ",";
-  payload += "\"status_alarm\":" + String(alarmOn ? "true" : "false");
-  payload += "}";
+  char payload[160];
+  snprintf(payload, sizeof(payload),
+           "{\"suhu\":%.1f,\"kelembapan\":%.1f,\"gas\":%d,\"status_fan\":%s,\"status_alarm\":%s}",
+           isnan(suhu) ? 0.0f : suhu,
+           isnan(hum) ? 0.0f : hum,
+           gas,
+           fanOn ? "true" : "false",
+           alarmOn ? "true" : "false");
 
-  if (mqttClient.publish(TOPIC_GUDANG_SENSOR, payload.c_str())) {
-    Serial.println("[MQTT TX] Sensor terkirim");
-  } else {
-    Serial.println("[MQTT TX] Gagal kirim sensor");
-  }
+  mqttClient.publish(TOPIC_GUDANG_SENSOR, payload);
 }
 
 // =============================================================
-// 13. Buzzer handler
+// 5. Kendali Kipas AUTO & Tampilan LCD
 // =============================================================
-void handleAlarm(bool gasDanger) {
-  digitalWrite(BUZZER_PIN, gasDanger ? BUZZER_ON : BUZZER_OFF);
-}
+void updateAutoFan(float suhu, float hum, bool gasDanger, bool dhtValid) {
+  bool nextFan = false;
+  const char* reason = "OPTIMAL_OFF";
 
-// =============================================================
-// 14. Logika AUTO: aturan kondisi gudang tembakau
-// =============================================================
-void updateAutoFan(float suhu, float kelembapan, int gas, bool dhtValid) {
-  bool nextFanState = false;
-  const char* reason = "OPTIMAL";
-
-  if (gas >= thresholdGas) {
-    // 1. Gas/Asap >= ambang batas -> buzzer ON dan kipas ON (respons asap pada prototipe)
-    nextFanState = true;
-    reason = "GAS_DANGER_FAN_ON";
+  if (gasDanger) {
+    nextFan = true;  reason = "GAS_DANGER_FAN_ON";
   } else if (!dhtValid) {
-    // 2. Sensor DHT22 gagal dibaca dan gas aman -> kipas OFF sebagai pengamanan
-    nextFanState = false;
-    reason = "DHT_ERROR_SAFE_OFF";
-  } else if (suhu < thresholdSuhuMin || kelembapan < thresholdKelembapanMin) {
-    // 3. Suhu < 25°C atau kelembapan < 40% -> kipas OFF
-    nextFanState = false;
-    reason = "LOW_TEMP_OR_HUM_OFF";
-  } else if (suhu > thresholdSuhuMax || kelembapan > thresholdKelembapanMax) {
-    // 4. Suhu > 30°C atau kelembapan > 50% -> kipas ON
-    nextFanState = true;
-    reason = "HIGH_TEMP_OR_HUM_ON";
-  } else {
-    // 5. Suhu 25-30°C dan kelembapan 40-50% (rentang optimal) -> kipas OFF
-    nextFanState = false;
-    reason = "OPTIMAL_OFF";
+    nextFan = false; reason = "DHT_ERROR_SAFE_OFF";
+  } else if (suhu < thresholdSuhuMin || hum < thresholdKelembapanMin) {
+    nextFan = false; reason = "LOW_TEMP_OR_HUM_OFF";
+  } else if (suhu > thresholdSuhuMax || hum > thresholdKelembapanMax) {
+    nextFan = true;  reason = "HIGH_TEMP_OR_HUM_ON";
   }
 
-  if (nextFanState != autoFanState) {
-    autoFanState = nextFanState;
-    Serial.printf("[Fan AUTO] %s (%s | S:%.1f [%.1f..%.1f] H:%.1f [%.1f..%.1f] G:%d/%d)\n",
-                  autoFanState ? "ON" : "OFF", reason,
-                  suhu, thresholdSuhuMin, thresholdSuhuMax,
-                  kelembapan, thresholdKelembapanMin, thresholdKelembapanMax,
-                  gas, thresholdGas);
+  if (nextFan != autoFanState) {
+    autoFanState = nextFan;
+    Serial.printf("[Fan AUTO] %s (%s)\n", autoFanState ? "ON" : "OFF", reason);
   }
-
   setFanPin(autoFanState);
 }
 
+void updateLCD(bool warmingUp, bool calibrating, int remainSec, bool gasDanger, bool dhtValid, bool fanOn) {
+  char line1[17], line2[17];
+
+  if (gasDanger) {
+    snprintf(line1, sizeof(line1), "!! GAS BAHAYA !!");
+    snprintf(line2, sizeof(line2), "G:%-4d F:%s", lastGasValue, fanOn ? "ON" : "OFF");
+  } else if (!dhtValid) {
+    snprintf(line1, sizeof(line1), "DHT22 GAGAL BACA");
+    if (warmingUp)        snprintf(line2, sizeof(line2), "MQ Warm-up: %2ds", remainSec);
+    else if (calibrating) snprintf(line2, sizeof(line2), "MQ Kalibrasi:%2ds", remainSec);
+    else                  snprintf(line2, sizeof(line2), "F:%s (AMAN)", fanOn ? "ON" : "OFF");
+  } else {
+    snprintf(line1, sizeof(line1), "T:%.1fC H:%d%%", lastTempC, (int)lastHumidity);
+    if (warmingUp)        snprintf(line2, sizeof(line2), "MQ Warm-up: %2ds", remainSec);
+    else if (calibrating) snprintf(line2, sizeof(line2), "MQ Kalibrasi:%2ds", remainSec);
+    else                  snprintf(line2, sizeof(line2), "G:%-4d F:%s", lastGasValue, fanOn ? "ON" : "OFF");
+  }
+
+  lcd.clear();
+  lcd.setCursor(0, 0);
+  lcd.print(line1);
+  lcd.setCursor(0, 1);
+  lcd.print(line2);
+}
+
 // =============================================================
-// 15. Setup
+// 6. Setup (Self-Test Hardware) & Loop Utama
 // =============================================================
 void setup() {
   Serial.begin(115200);
-  delay(800);
-
+  delay(400);
   Serial.println("\n=== TobaccoGuard ESP32 Gudang (MQTT) ===");
 
   pinMode(BUZZER_PIN, OUTPUT);
@@ -305,101 +266,111 @@ void setup() {
   lcd.init();
   lcd.backlight();
   lcd.clear();
+  lcd.setCursor(0, 0);
+  lcd.print("TobaccoGuard IoT");
+  lcd.setCursor(0, 1);
+  lcd.print("Self-Test HW...");
+
+  // Uji singkat Buzzer (100ms) & Relay Kipas (300ms) saat startup
+  digitalWrite(BUZZER_PIN, BUZZER_ON);
+  delay(100);
+  digitalWrite(BUZZER_PIN, BUZZER_OFF);
+  setFanPin(true);
+  delay(300);
+  setFanPin(false);
 
   dht.begin();
-
   connectWiFi();
   mqttClient.setServer(MQTT_BROKER, MQTT_PORT);
   mqttClient.setBufferSize(512);
   mqttClient.setCallback(mqttCallback);
   ensureMQTTConnected();
 
+  lcd.clear();
   lcd.setCursor(0, 0);
   lcd.print("System Ready");
   lcd.setCursor(0, 1);
   lcd.print(WiFi.status() == WL_CONNECTED ? "WiFi+MQTT OK" : "WiFi OFF");
-  delay(1200);
-  lcd.clear();
-
-  Serial.println("[Setup] Done");
+  delay(800);
 }
 
-// =============================================================
-// 16. Loop utama
-// =============================================================
 void loop() {
-  if (WiFi.status() != WL_CONNECTED) {
-    connectWiFi();
-  }
+  if (WiFi.status() != WL_CONNECTED) connectWiFi();
   ensureMQTTConnected();
   mqttClient.loop();
 
   unsigned long now = millis();
-  if (now - previousMillisSensor >= sensorInterval) {
-    previousMillisSensor = now;
+  if (now - prevSensorMillis < SENSOR_INTERVAL_MS) {
+    delay(10);
+    return;
+  }
+  prevSensorMillis = now;
 
-    float tempC    = dht.readTemperature();
-    float humidity = dht.readHumidity();
-    int   gasValue = analogRead(MQ_PIN);
-    bool  dhtValid = (!isnan(tempC) && !isnan(humidity));
-    bool  gasDanger = (gasValue >= thresholdGas);
+  // 1. Baca & kalibrasi DHT22 (offset + EMA smoothing ringan)
+  float rawTemp = dht.readTemperature();
+  float rawHum  = dht.readHumidity();
+  bool  dhtValid = (!isnan(rawTemp) && !isnan(rawHum) &&
+                    rawTemp >= -40.0f && rawTemp <= 80.0f &&
+                    rawHum >= 0.0f && rawHum <= 100.0f);
 
-    if (dhtValid) {
-      lastTempC    = tempC;
-      lastHumidity = humidity;
+  if (dhtValid) {
+    float calTemp = rawTemp + TEMP_OFFSET;
+    float calHum  = constrain(rawHum + HUM_OFFSET, 0.0f, 100.0f);
+    if (!hasFirstDht) {
+      lastTempC    = calTemp;
+      lastHumidity = calHum;
+      hasFirstDht  = true;
     } else {
-      Serial.println("[DHT22] Gagal membaca sensor! Kipas dimatikan (pengamanan).");
+      lastTempC    = 0.6f * calTemp + 0.4f * lastTempC;
+      lastHumidity = 0.6f * calHum  + 0.4f * lastHumidity;
     }
-    lastGasValue  = gasValue;
-    lastGasDanger = gasDanger;
-
-    handleAlarm(gasDanger);
-
-    if (!manualMode) {
-      updateAutoFan(lastTempC, lastHumidity, gasValue, dhtValid);
-    } else {
-      setFanPin(fanStateManual);
-    }
-
-    bool fanOnNow = manualMode ? fanStateManual : autoFanState;
-
-    Serial.printf("S:%.1fC H:%.1f%% G:%d | Mode:%s Fan:%s\n",
-                  lastTempC, lastHumidity, gasValue,
-                  manualMode ? "MAN" : "AUTO",
-                  fanOnNow ? "ON" : "OFF");
-
-    lcd.clear();
-    if (gasDanger) {
-      lcd.setCursor(0, 0);
-      lcd.print("!! GAS BAHAYA !!");
-      lcd.setCursor(0, 1);
-      lcd.print("G:");
-      lcd.print(gasValue);
-      lcd.print(" F:");
-      lcd.print(fanOnNow ? "ON" : "OFF");
-    } else if (!dhtValid) {
-      lcd.setCursor(0, 0);
-      lcd.print("DHT22 GAGAL BACA");
-      lcd.setCursor(0, 1);
-      lcd.print("F:");
-      lcd.print(fanOnNow ? "ON" : "OFF");
-      lcd.print(" (AMAN)");
-    } else {
-      lcd.setCursor(0, 0);
-      lcd.print("T:");
-      lcd.print(lastTempC, 1);
-      lcd.print("C H:");
-      lcd.print((int)lastHumidity);
-      lcd.print("%");
-      lcd.setCursor(0, 1);
-      lcd.print("G:");
-      lcd.print(gasValue);
-      lcd.print(" F:");
-      lcd.print(fanOnNow ? "ON" : "OFF");
-    }
-
-    publishSensorData(lastTempC, lastHumidity, gasValue, fanOnNow, gasDanger);
+  } else {
+    Serial.println("[DHT22] Gagal membaca sensor! Kipas OFF (aman).");
   }
 
-  delay(10);
+  // 2. Siklus MQ: Warm-up (20s -> 0) -> Kalibrasi baseline (5s -> 0) -> Baca terkalibrasi
+  bool warmingUp   = (now < MQ_WARMUP_MS);
+  bool calibrating = (!warmingUp && !gasCalibrated);
+  int  remainSec   = 0;
+  int  gasValue    = 0;
+
+  if (warmingUp) {
+    remainSec = (int)((MQ_WARMUP_MS - now + 999) / 1000);
+  } else if (calibrating) {
+    int rawGas = readGasSmoothed();
+    gasCalibSum += rawGas;
+    gasCalibCount++;
+    unsigned long calibEnd = MQ_WARMUP_MS + MQ_CALIB_MS;
+    if (now >= calibEnd) {
+      gasBaseline   = (int)(gasCalibSum / max(1, gasCalibCount));
+      gasCalibrated = true;
+      gasValue      = GAS_CLEAN_REF;
+      Serial.printf("[MQ CALIB] Selesai! Baseline udara bersih = %d (Ref -> %d)\n",
+                    gasBaseline, GAS_CLEAN_REF);
+    } else {
+      remainSec = (int)((calibEnd - now + 999) / 1000);
+    }
+  } else {
+    int rawGas = readGasSmoothed();
+    gasValue = constrain(rawGas - gasBaseline + GAS_CLEAN_REF, 0, 4095);
+  }
+
+  lastGasValue = gasValue;
+  bool gasDanger = (gasCalibrated && gasValue >= thresholdGas);
+
+  digitalWrite(BUZZER_PIN, gasDanger ? BUZZER_ON : BUZZER_OFF);
+
+  if (!manualMode) updateAutoFan(lastTempC, lastHumidity, gasDanger, dhtValid);
+  else             setFanPin(fanStateManual);
+
+  bool fanOnNow = manualMode ? fanStateManual : autoFanState;
+
+  Serial.printf("S:%.1fC H:%.1f%% G:%d%s | Mode:%s Fan:%s\n",
+                lastTempC, lastHumidity, gasValue,
+                warmingUp ? " (Warmup)" : (calibrating ? " (Calib)" : ""),
+                manualMode ? "MAN" : "AUTO",
+                fanOnNow ? "ON" : "OFF");
+
+  updateLCD(warmingUp, calibrating, remainSec, gasDanger, dhtValid, fanOnNow);
+  publishSensorData(lastTempC, lastHumidity, gasValue, fanOnNow, gasDanger);
 }

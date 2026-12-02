@@ -779,6 +779,13 @@ def predict_conveyor():
             'rasio_area_daun': leaf_ratio
         }
 
+        # Kirim hasil klasifikasi secara real-time ke Wemos Conveyor via MQTT
+        try:
+            from services.mqtt_client import publish_conveyor_result
+            publish_conveyor_result(response_data)
+        except Exception as mqtt_err:
+            current_app.logger.warning(f"Gagal publish MQTT conveyor: {mqtt_err}")
+
         return jsonify({
             "success": True,
             "data": response_data,

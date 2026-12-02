@@ -71,3 +71,4 @@ class Config:
     MQTT_TOPIC_GUDANG_SENSOR = 'tobaccoguard/gudang/sensor'
     MQTT_TOPIC_GUDANG_CONTROL = 'tobaccoguard/gudang/fan_state'
     MQTT_TOPIC_CONVEYOR_DATA = 'tobaccoguard/conveyor/data'
+    MQTT_TOPIC_CONVEYOR_RESULT = 'tobaccoguard/conveyor/result'

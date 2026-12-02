@@ -53,6 +53,26 @@ def publish_fan_state(settings=None):
         return False
 
 
+def publish_conveyor_result(result_data):
+    """Publish hasil klasifikasi daun terbaru ke Wemos Conveyor via MQTT."""
+    global _mqtt_client, _flask_app
+    if _mqtt_client is None or _flask_app is None or not result_data:
+        return False
+
+    try:
+        topic = _flask_app.config.get('MQTT_TOPIC_CONVEYOR_RESULT', 'tobaccoguard/conveyor/result')
+        payload = json.dumps({
+            "id": int(result_data.get("id", 0)),
+            "hasil_klasifikasi": str(result_data.get("hasil_klasifikasi", "wrapper")).lower(),
+            "confidence_score": round(float(result_data.get("confidence_score", 0.0)), 4)
+        })
+        info = _mqtt_client.publish(topic, payload, qos=1, retain=False)
+        return info.rc == mqtt.MQTT_ERR_SUCCESS
+    except Exception as e:
+        print(f"[MQTT] Gagal publish conveyor result: {e}")
+        return False
+
+
 def _handle_gudang_message(payload_str):
     data = json.loads(payload_str)
     required = ['suhu', 'kelembapan', 'gas']
