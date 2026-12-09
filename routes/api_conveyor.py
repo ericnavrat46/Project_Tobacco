@@ -431,6 +431,7 @@ def get_conveyor_history():
 
 _CACHED_AI_MODEL = None
 _CACHED_CLASS_NAMES = None
+_IS_WARMED_UP = False
 
 def _get_ai_model(model_path=None, base_path=None):
     global _CACHED_AI_MODEL

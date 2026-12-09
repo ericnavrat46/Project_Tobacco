@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+x`{% extends "base.html" %}
 
 {% block title %}Klasifikasi Mutu Daun Tembakau — Tobacco Guard{% endblock %}
 
@@ -11,6 +11,7 @@
         padding: 0.5rem 1.25rem;
         transition: all 0.2s ease;
     }
+
     .mode-tab-btn.active {
         background-color: var(--bs-primary, #10b981) !important;
         color: #fff !important;
@@ -24,15 +25,17 @@
         text-align: center;
         cursor: pointer;
         transition: all 0.25s ease;
-        background: var(--bg-card, rgba(255,255,255,0.03));
+        background: var(--bg-card, rgba(255, 255, 255, 0.03));
         position: relative;
     }
+
     .upload-zone:hover,
     .upload-zone.dragover {
         border-color: #10b981;
         background: rgba(16, 185, 129, 0.06);
         transform: translateY(-2px);
     }
+
     .upload-zone .icon-upload {
         font-size: 3rem;
         color: #10b981;
@@ -45,13 +48,15 @@
         border-radius: 0.75rem;
         overflow: hidden;
         background: #000;
-        border: 1px solid var(--border-color-strong, rgba(255,255,255,0.1));
+        border: 1px solid var(--border-color-strong, rgba(255, 255, 255, 0.1));
     }
+
     .media-box img {
         width: 100%;
         max-height: 420px;
         object-fit: contain;
     }
+
     .btn-clear-preview {
         position: absolute;
         top: 0.5rem;
@@ -60,18 +65,56 @@
     }
 
     /* ── Webcam Video & Overlay ────────────────────────── */
+    @media (min-width: 992px) {
+        .col-webcam-60 {
+            flex: 0 0 auto;
+            width: 60% !important;
+        }
+        .col-result-40 {
+            flex: 0 0 auto;
+            width: 40% !important;
+        }
+    }
+
     #webcamVideo {
         width: 100%;
         height: auto;
-        max-height: 400px;
+        min-height: 480px;
+        max-height: 82vh;
+        object-fit: cover;
         display: block;
         background: #000;
         transform: scaleX(-1);
     }
+
+    .webcam-expanded #webcamVideo {
+        min-height: 560px;
+        max-height: 86vh;
+    }
+
+    #webcamBox:fullscreen {
+        width: 100vw;
+        height: 100vh;
+        border-radius: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #000;
+    }
+
+    #webcamBox:fullscreen #webcamVideo {
+        width: 100vw;
+        height: 100vh;
+        max-height: 100vh;
+        min-height: 100vh;
+        object-fit: contain;
+    }
+
     #edgeOverlayCanvas {
         pointer-events: none;
         object-fit: contain;
     }
+
     .webcam-guide-box {
         position: absolute;
         top: 50%;
@@ -91,15 +134,29 @@
         overflow: hidden;
         transition: all 0.3s ease;
     }
+
     .result-header {
         padding: 1.5rem;
         text-align: center;
         transition: background 0.3s ease;
     }
-    .result-header.wrapper { background: linear-gradient(135deg, #10b981, #059669); }
-    .result-header.binder  { background: linear-gradient(135deg, #f59e0b, #d97706); }
-    .result-header.filler  { background: linear-gradient(135deg, #ef4444, #dc2626); }
-    .result-header.unknown { background: linear-gradient(135deg, #6b7280, #4b5563); }
+
+    .result-header.wrapper {
+        background: linear-gradient(135deg, #10b981, #059669);
+    }
+
+    .result-header.binder {
+        background: linear-gradient(135deg, #f59e0b, #d97706);
+    }
+
+    .result-header.filler {
+        background: linear-gradient(135deg, #ef4444, #dc2626);
+    }
+
+    .result-header.unknown {
+        background: linear-gradient(135deg, #6b7280, #4b5563);
+    }
+
     .result-header h2 {
         color: #fff;
         font-weight: 700;
@@ -107,8 +164,9 @@
         text-transform: uppercase;
         letter-spacing: 0.05em;
     }
+
     .result-header .quality-label {
-        color: rgba(255,255,255,0.9);
+        color: rgba(255, 255, 255, 0.9);
         font-size: 0.95rem;
         margin-top: 0.25rem;
     }
@@ -117,17 +175,27 @@
     .prob-bar-track {
         height: 10px;
         border-radius: 5px;
-        background: var(--bs-tertiary-bg, rgba(255,255,255,0.08));
+        background: var(--bs-tertiary-bg, rgba(255, 255, 255, 0.08));
         overflow: hidden;
     }
+
     .prob-bar-fill {
         height: 100%;
         border-radius: 5px;
         transition: width 0.5s ease;
     }
-    .prob-bar-fill.wrapper { background: #10b981; }
-    .prob-bar-fill.binder  { background: #f59e0b; }
-    .prob-bar-fill.filler  { background: #ef4444; }
+
+    .prob-bar-fill.wrapper {
+        background: #10b981;
+    }
+
+    .prob-bar-fill.binder {
+        background: #f59e0b;
+    }
+
+    .prob-bar-fill.filler {
+        background: #ef4444;
+    }
 
     /* ── Multi-label Chips ─────────────────────────────── */
     .multilabel-grid {
@@ -135,20 +203,23 @@
         grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
         gap: 0.6rem;
     }
+
     .multilabel-chip {
         padding: 0.6rem 0.75rem;
         border-radius: 0.6rem;
         text-align: center;
         font-weight: 600;
         font-size: 0.85rem;
-        border: 1px solid var(--bs-border-color, rgba(255,255,255,0.12));
+        border: 1px solid var(--bs-border-color, rgba(255, 255, 255, 0.12));
         transition: all 0.3s ease;
     }
+
     .multilabel-chip.active {
         border-color: #10b981;
         background: rgba(16, 185, 129, 0.12);
         color: #10b981;
     }
+
     .multilabel-chip.inactive {
         opacity: 0.5;
     }
@@ -161,16 +232,32 @@
         font-weight: 600;
         text-transform: uppercase;
     }
-    .history-badge.wrapper { background: rgba(16,185,129,0.15); color: #10b981; }
-    .history-badge.binder  { background: rgba(245,158,11,0.15); color: #f59e0b; }
-    .history-badge.filler  { background: rgba(239,68,68,0.15);  color: #ef4444; }
-    .history-badge.unknown { background: rgba(100,116,139,0.15); color: #94a3b8; }
+
+    .history-badge.wrapper {
+        background: rgba(16, 185, 129, 0.15);
+        color: #10b981;
+    }
+
+    .history-badge.binder {
+        background: rgba(245, 158, 11, 0.15);
+        color: #f59e0b;
+    }
+
+    .history-badge.filler {
+        background: rgba(239, 68, 68, 0.15);
+        color: #ef4444;
+    }
+
+    .history-badge.unknown {
+        background: rgba(100, 116, 139, 0.15);
+        color: #94a3b8;
+    }
 
     /* ── Spinner Overlay ───────────────────────────────── */
     .spinner-overlay {
         position: absolute;
         inset: 0;
-        background: rgba(0,0,0,0.55);
+        background: rgba(0, 0, 0, 0.55);
         display: flex;
         flex-direction: column;
         align-items: center;
@@ -186,22 +273,26 @@
 <div class="container-fluid py-4 px-3 px-lg-4">
 
     <!-- Page Header & Mode Switcher -->
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3 mb-4">
+    <div
+        class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3 mb-4">
         <div>
             <h4 class="fw-bold mb-1">
                 <i class="bi bi-cpu text-emerald me-2"></i>Klasifikasi Mutu Daun Tembakau
             </h4>
             <p class="text-secondary small mb-0">
-                Pindai mutu daun tembakau via <strong>Upload Gambar</strong> atau <strong>Live Webcam Scanner</strong> (Model MobileNetV2 Multi-Label)
+                Pindai mutu daun tembakau via <strong>Upload Gambar</strong> atau <strong>Live Webcam Scanner</strong>
+                (Model MobileNetV2 Multi-Label)
             </p>
         </div>
 
         <!-- Mode Toggle Pills -->
         <div class="bg-surface-soft p-1 rounded-3 border d-flex gap-1">
-            <button type="button" class="btn btn-sm mode-tab-btn active" id="tabUploadBtn" onclick="switchMode('upload')">
+            <button type="button" class="btn btn-sm mode-tab-btn active" id="tabUploadBtn"
+                onclick="switchMode('upload')">
                 <i class="bi bi-cloud-arrow-up me-1"></i> Upload Gambar
             </button>
-            <button type="button" class="btn btn-sm mode-tab-btn text-secondary" id="tabWebcamBtn" onclick="switchMode('webcam')">
+            <button type="button" class="btn btn-sm mode-tab-btn text-secondary" id="tabWebcamBtn"
+                onclick="switchMode('webcam')">
                 <i class="bi bi-camera-video me-1"></i> Live Webcam
             </button>
         </div>
@@ -210,7 +301,7 @@
     <div class="row g-4">
 
         <!-- ══════════════ LEFT COLUMN: Input Mode (Upload / Webcam) ══════════════ -->
-        <div class="col-12 col-lg-5">
+        <div class="col-12 col-lg-5" id="leftInputCol">
             <div class="dashboard-card h-100 p-3 p-lg-4">
 
                 <!-- ─── 1. MODE UPLOAD GAMBAR ─── -->
@@ -221,7 +312,8 @@
                     </div>
 
                     <!-- Upload Zone -->
-                    <div id="uploadZone" class="upload-zone mb-3" onclick="document.getElementById('fileInput').click()">
+                    <div id="uploadZone" class="upload-zone mb-3"
+                        onclick="document.getElementById('fileInput').click()">
                         <i class="bi bi-cloud-arrow-up icon-upload d-block mb-2"></i>
                         <p class="fw-semibold mb-1">Klik atau seret file daun ke sini</p>
                         <p class="text-muted small mb-0">Ukuran file maksimal 10 MB</p>
@@ -232,7 +324,8 @@
                     <div id="previewWrapper" class="d-none mb-3">
                         <div class="media-box">
                             <img id="previewImg" src="" alt="Preview Daun">
-                            <button class="btn btn-sm btn-dark btn-clear-preview rounded-circle" onclick="clearPreview()" title="Hapus gambar">
+                            <button class="btn btn-sm btn-dark btn-clear-preview rounded-circle"
+                                onclick="clearPreview()" title="Hapus gambar">
                                 <i class="bi bi-x-lg"></i>
                             </button>
                             <div id="spinnerOverlay" class="spinner-overlay d-none">
@@ -243,7 +336,8 @@
                     </div>
 
                     <!-- Action Button -->
-                    <button id="btnClassify" class="btn btn-emerald w-100 py-2 fw-semibold mb-3" disabled onclick="classifyUploadedImage()">
+                    <button id="btnClassify" class="btn btn-emerald w-100 py-2 fw-semibold mb-3" disabled
+                        onclick="classifyUploadedImage()">
                         <i class="bi bi-play-circle me-1"></i> Klasifikasikan Daun
                     </button>
                 </div>
@@ -254,11 +348,23 @@
                         <h6 class="fw-semibold mb-0">
                             <i class="bi bi-camera-video text-danger me-2"></i>Live Webcam Scanner
                         </h6>
-                        <span id="autoScanBadge" class="badge bg-secondary rounded-pill small">Siaga</span>
+                        <div class="d-flex align-items-center gap-2">
+                            <span id="autoScanBadge" class="badge bg-secondary rounded-pill small">Siaga</span>
+                            <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2"
+                                id="btnExpandWebcam" onclick="toggleWebcamExpand()"
+                                title="Ubah Tata Letak Lebar Penuh / 2 Kolom">
+                                <i class="bi bi-fullscreen-exit me-1"></i><span id="btnExpandText">Mode 2 Kolom</span>
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-primary py-1 px-2"
+                                id="btnFullscreenWebcam" onclick="toggleWebcamFullscreen()"
+                                title="Tampilan Layar Penuh">
+                                <i class="bi bi-display me-1"></i>Layar Penuh
+                            </button>
+                        </div>
                     </div>
 
                     <!-- Video Container -->
-                    <div class="media-box position-relative mb-3">
+                    <div class="media-box position-relative mb-3" id="webcamBox">
                         <video id="webcamVideo" autoplay playsinline muted></video>
                         <canvas id="edgeOverlayCanvas" class="position-absolute top-0 start-0 w-100 h-100"></canvas>
                         <div class="webcam-guide-box"></div>
@@ -268,7 +374,8 @@
                             <span id="scanStatusBadge" class="badge bg-danger rounded-pill shadow-sm small">
                                 <i class="bi bi-record-circle me-1"></i>LIVE
                             </span>
-                            <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill small">
+                            <span
+                                class="badge bg-success-subtle text-success border border-success-subtle rounded-pill small">
                                 <i class="bi bi-bounding-box me-1"></i>GRAYSCALE CONTOUR
                             </span>
                         </div>
@@ -284,22 +391,26 @@
 
                     <!-- Webcam Control Buttons -->
                     <div class="d-flex gap-2 mb-3">
-                        <button type="button" class="btn btn-emerald flex-fill py-2 fw-semibold" id="btnToggleWebcam" onclick="toggleWebcam()">
+                        <button type="button" class="btn btn-emerald flex-fill py-2 fw-semibold" id="btnToggleWebcam"
+                            onclick="toggleWebcam()">
                             <i class="bi bi-camera-video-fill me-1"></i> <span id="btnWebcamText">Mulai Kamera</span>
                         </button>
-                        <button type="button" class="btn btn-outline-secondary py-2 px-3" id="btnManualCapture" onclick="manualCaptureFrame()" title="Ambil Frame Sekarang">
+                        <button type="button" class="btn btn-outline-secondary py-2 px-3" id="btnManualCapture"
+                            onclick="manualCaptureFrame()" title="Ambil Frame Sekarang">
                             <i class="bi bi-camera"></i> Scan Manual
                         </button>
                     </div>
 
                     <div class="alert alert-light border p-2 small mb-0 d-flex align-items-center gap-2">
                         <i class="bi bi-info-circle text-primary"></i>
-                        <span>Kamera akan otomatis mendeteksi daun pada background putih menggunakan pipeline Grayscale &amp; Otsu Thresholding.</span>
+                        <span>Kamera akan otomatis mendeteksi daun pada background putih menggunakan pipeline Grayscale
+                            &amp; Otsu Thresholding.</span>
                     </div>
                 </div>
 
                 <!-- Model Info Footer -->
-                <div class="p-2 mt-3 rounded-2 bg-surface-soft border text-secondary small d-flex justify-content-between align-items-center">
+                <div
+                    class="p-2 mt-3 rounded-2 bg-surface-soft border text-secondary small d-flex justify-content-between align-items-center">
                     <span><i class="bi bi-cpu me-1"></i> Model: <strong>MobileNetV2 Multi-Label</strong></span>
                     <span class="badge bg-emerald-subtle text-emerald">5 Kelas</span>
                 </div>
@@ -308,7 +419,7 @@
         </div>
 
         <!-- ══════════════ RIGHT COLUMN: Hasil & Telemetri ══════════════ -->
-        <div class="col-12 col-lg-7">
+        <div class="col-12 col-lg-7" id="rightResultCol">
 
             <!-- Card Hasil Prediksi -->
             <div id="resultSection" class="d-none">
@@ -337,7 +448,8 @@
                         </div>
 
                         <!-- Bar Probabilitas 3 Kelas Utama -->
-                        <h6 class="fw-semibold mb-3"><i class="bi bi-bar-chart-fill me-2 text-emerald"></i>Probabilitas Kelas Mutu</h6>
+                        <h6 class="fw-semibold mb-3"><i class="bi bi-bar-chart-fill me-2 text-emerald"></i>Probabilitas
+                            Kelas Mutu</h6>
                         <div class="mb-3">
                             <div class="d-flex justify-content-between mb-1">
                                 <span class="fw-semibold small">🟢 Wrapper (High Quality — Pembungkus Luar)</span>
@@ -368,21 +480,26 @@
 
                         <!-- Multi-label 5 Classes Details -->
                         <div id="multilabelSection" class="mt-4 pt-3 border-top d-none">
-                            <h6 class="fw-semibold mb-3"><i class="bi bi-tags-fill me-2 text-primary"></i>Output Detil Multi-Label Model (5 Kelas)</h6>
+                            <h6 class="fw-semibold mb-3"><i class="bi bi-tags-fill me-2 text-primary"></i>Output Detil
+                                Multi-Label Model (5 Kelas)</h6>
                             <div class="multilabel-grid" id="multilabelGrid"></div>
                         </div>
 
                         <!-- Contour Info -->
                         <div id="edgeSection" class="mt-4 pt-3 border-top d-none">
-                            <h6 class="fw-semibold mb-2"><i class="bi bi-bounding-box me-2 text-success"></i>Informasi Kontur &amp; Bounding Box Daun</h6>
+                            <h6 class="fw-semibold mb-2"><i class="bi bi-bounding-box me-2 text-success"></i>Informasi
+                                Kontur &amp; Bounding Box Daun</h6>
                             <div class="small text-secondary" id="edgeDetail"></div>
                         </div>
 
                         <!-- Annotated Image (hasil crop kontur) -->
                         <div id="annotatedSection" class="mt-4 pt-3 border-top d-none">
-                            <h6 class="fw-semibold mb-2"><i class="bi bi-check2-circle text-emerald me-1"></i>Gambar Terarsip (Crop Daun + Kontur)</h6>
-                            <div class="media-box text-center p-2" style="max-height: 280px; background: var(--bs-tertiary-bg, #f8fafc);">
-                                <img id="annotatedImg" src="" alt="Annotated Leaf" style="max-height: 260px; width: auto; max-width: 100%; object-fit: contain; border-radius: 0.5rem;">
+                            <h6 class="fw-semibold mb-2"><i class="bi bi-check2-circle text-emerald me-1"></i>Gambar
+                                Terarsip (Crop Daun + Kontur)</h6>
+                            <div class="media-box text-center p-2"
+                                style="max-height: 280px; background: var(--bs-tertiary-bg, #f8fafc);">
+                                <img id="annotatedImg" src="" alt="Annotated Leaf"
+                                    style="max-height: 260px; width: auto; max-width: 100%; object-fit: contain; border-radius: 0.5rem;">
                             </div>
                         </div>
                     </div>
@@ -395,7 +512,8 @@
                     <i class="bi bi-leaf text-emerald" style="font-size: 4.5rem; opacity: 0.25;"></i>
                     <h5 class="fw-bold mt-3 mb-2">Belum Ada Daun Dipindai</h5>
                     <p class="text-secondary small mb-0" style="max-width: 420px; margin: 0 auto;">
-                        Silakan unggah gambar daun tembakau atau nyalakan <strong>Live Webcam</strong> untuk melakukan klasifikasi otomatis mutu daun (Wrapper, Binder, atau Filler).
+                        Silakan unggah gambar daun tembakau atau nyalakan <strong>Live Webcam</strong> untuk melakukan
+                        klasifikasi otomatis mutu daun (Wrapper, Binder, atau Filler).
                     </p>
                 </div>
             </div>
@@ -424,7 +542,8 @@
                             </thead>
                             <tbody id="historyBody">
                                 <tr>
-                                    <td colspan="4" class="text-center text-muted py-4">Memuat riwayat klasifikasi...</td>
+                                    <td colspan="4" class="text-center text-muted py-4">Memuat riwayat klasifikasi...
+                                    </td>
                                 </tr>
                             </tbody>
                         </table>
@@ -440,636 +559,685 @@
 
 {% block scripts %}
 <script>
-// ─────────────────────────────────────────────────────────────
-// STATE & VARIABLES
-// ─────────────────────────────────────────────────────────────
-let currentMode = 'upload'; // 'upload' | 'webcam'
-let selectedFile = null;
+    // ─────────────────────────────────────────────────────────────
+    // STATE & VARIABLES
+    // ─────────────────────────────────────────────────────────────
+    let currentMode = 'upload'; // 'upload' | 'webcam'
+    let selectedFile = null;
 
-// Webcam states
-let webcamStream = null;
-let autoScanTimer = null;
-let edgeAnimId = null;
-let isScanning = false;
-let scanCount = 0;
+    // Webcam states
+    let webcamStream = null;
+    let autoScanTimer = null;
+    let edgeAnimId = null;
+    let isScanning = false;
+    let scanCount = 0;
+    let isWebcamExpanded = false;
 
-const CLASS_STYLES = {
-    'wrapper': { bg: 'wrapper', label: 'WRAPPER', quality: 'High Quality (Pembungkus Luar)' },
-    'binder':  { bg: 'binder',  label: 'BINDER',  quality: 'Medium Quality (Pengikat Tengah)' },
-    'filler':  { bg: 'filler',  label: 'FILLER',  quality: 'Low Quality (Pengisi Inti)' },
-    'unknown': { bg: 'unknown', label: 'TIDAK DIKENALI', quality: 'Bukan Daun Tembakau' }
-};
+    function applyWebcamLayout() {
+        const leftCol = document.getElementById('leftInputCol');
+        const rightCol = document.getElementById('rightResultCol');
+        const modeWebcamSection = document.getElementById('modeWebcamSection');
+        const btnExpandText = document.getElementById('btnExpandText');
+        const btnExpandIcon = document.querySelector('#btnExpandWebcam i');
 
-// ─────────────────────────────────────────────────────────────
-// MODE SWITCHER (UPLOAD vs WEBCAM)
-// ─────────────────────────────────────────────────────────────
-function switchMode(mode) {
-    currentMode = mode;
-    const tabUploadBtn = document.getElementById('tabUploadBtn');
-    const tabWebcamBtn = document.getElementById('tabWebcamBtn');
-    const modeUploadSection = document.getElementById('modeUploadSection');
-    const modeWebcamSection = document.getElementById('modeWebcamSection');
+        if (currentMode !== 'webcam') {
+            leftCol.className = 'col-12 col-lg-5';
+            rightCol.className = 'col-12 col-lg-7';
+            modeWebcamSection.classList.remove('webcam-expanded');
+            return;
+        }
 
-    if (mode === 'upload') {
-        tabUploadBtn.classList.add('active');
-        tabUploadBtn.classList.remove('text-secondary');
-        tabWebcamBtn.classList.remove('active');
-        tabWebcamBtn.classList.add('text-secondary');
-
-        modeUploadSection.classList.remove('d-none');
-        modeWebcamSection.classList.add('d-none');
-
-        // Matikan kamera jika aktif saat beralih ke mode upload
-        if (webcamStream) stopWebcam();
-    } else {
-        tabWebcamBtn.classList.add('active');
-        tabWebcamBtn.classList.remove('text-secondary');
-        tabUploadBtn.classList.remove('active');
-        tabUploadBtn.classList.add('text-secondary');
-
-        modeUploadSection.classList.add('d-none');
-        modeWebcamSection.classList.remove('d-none');
-
-        // Otomatis mulai webcam
-        startWebcam();
-    }
-}
-
-// ─────────────────────────────────────────────────────────────
-// 1. FILE UPLOAD LOGIC
-// ─────────────────────────────────────────────────────────────
-const fileInput = document.getElementById('fileInput');
-const uploadZone = document.getElementById('uploadZone');
-const previewWrapper = document.getElementById('previewWrapper');
-const previewImg = document.getElementById('previewImg');
-const btnClassify = document.getElementById('btnClassify');
-
-uploadZone.addEventListener('dragover', (e) => { e.preventDefault(); uploadZone.classList.add('dragover'); });
-uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('dragover'));
-uploadZone.addEventListener('drop', (e) => {
-    e.preventDefault();
-    uploadZone.classList.remove('dragover');
-    if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
-});
-
-fileInput.addEventListener('change', () => {
-    if (fileInput.files.length) handleFile(fileInput.files[0]);
-});
-
-function handleFile(file) {
-    if (file.size > 10 * 1024 * 1024) {
-        alert('Ukuran file melebihi 10 MB');
-        return;
-    }
-    selectedFile = file;
-    const reader = new FileReader();
-    reader.onload = (e) => {
-        previewImg.src = e.target.result;
-        uploadZone.classList.add('d-none');
-        previewWrapper.classList.remove('d-none');
-        btnClassify.disabled = false;
-    };
-    reader.readAsDataURL(file);
-}
-
-function clearPreview() {
-    selectedFile = null;
-    fileInput.value = '';
-    previewImg.src = '';
-    previewWrapper.classList.add('d-none');
-    uploadZone.classList.remove('d-none');
-    btnClassify.disabled = true;
-}
-
-async function classifyUploadedImage() {
-    if (!selectedFile) return;
-
-    btnClassify.disabled = true;
-    btnClassify.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Menganalisis...';
-    document.getElementById('spinnerOverlay').classList.remove('d-none');
-
-    const formData = new FormData();
-    formData.append('gambar', selectedFile);
-
-    try {
-        const res = await fetch('/api/conveyor/predict', { method: 'POST', body: formData });
-        const json = await res.json();
-
-        if (json.success && json.data) {
-            displayClassificationResult(json.data);
-            loadHistory();
+        if (isWebcamExpanded) {
+            leftCol.className = 'col-12';
+            rightCol.className = 'col-12';
+            modeWebcamSection.classList.add('webcam-expanded');
+            if (btnExpandText) btnExpandText.textContent = 'Mode 60 / 40';
+            if (btnExpandIcon) btnExpandIcon.className = 'bi bi-layout-split me-1';
         } else {
-            alert(json.message || 'Gagal melakukan klasifikasi');
+            leftCol.className = 'col-12 col-webcam-60';
+            rightCol.className = 'col-12 col-result-40';
+            modeWebcamSection.classList.remove('webcam-expanded');
+            if (btnExpandText) btnExpandText.textContent = 'Lebar Penuh';
+            if (btnExpandIcon) btnExpandIcon.className = 'bi bi-arrows-fullscreen me-1';
         }
-    } catch (err) {
-        alert('Kesalahan jaringan: ' + err.message);
-    } finally {
-        document.getElementById('spinnerOverlay').classList.add('d-none');
-        btnClassify.disabled = false;
-        btnClassify.innerHTML = '<i class="bi bi-play-circle me-1"></i> Klasifikasikan Daun';
     }
-}
 
-// ─────────────────────────────────────────────────────────────
-// 2. LIVE WEBCAM & REALTIME GRAYSCALE OVERLAY
-// ─────────────────────────────────────────────────────────────
-const webcamVideo = document.getElementById('webcamVideo');
-const edgeOverlayCanvas = document.getElementById('edgeOverlayCanvas');
-const webcamCanvas = document.getElementById('webcamCanvas');
-const btnWebcamText = document.getElementById('btnWebcamText');
-const btnToggleWebcamBtn = document.getElementById('btnToggleWebcam');
-const autoScanBadge = document.getElementById('autoScanBadge');
-const liveScanCount = document.getElementById('liveScanCount');
-
-let lastEdgeDrawTime = 0;
-
-function renderLiveLeafEdges(now) {
-    if (!webcamStream || webcamVideo.paused || webcamVideo.ended) return;
-
-    // Batasi ke ~10 FPS (100ms) agar CPU browser ringan dan panel kanan responsif instan
-    if (now && (now - lastEdgeDrawTime) < 100) {
-        edgeAnimId = requestAnimationFrame(renderLiveLeafEdges);
-        return;
+    function toggleWebcamExpand() {
+        isWebcamExpanded = !isWebcamExpanded;
+        applyWebcamLayout();
     }
-    lastEdgeDrawTime = now || performance.now();
 
-    const displayW = webcamVideo.clientWidth;
-    const displayH = webcamVideo.clientHeight;
-    if (displayW > 0 && displayH > 0) {
-        if (edgeOverlayCanvas.width !== displayW || edgeOverlayCanvas.height !== displayH) {
-            edgeOverlayCanvas.width = displayW;
-            edgeOverlayCanvas.height = displayH;
+    function toggleWebcamFullscreen() {
+        const box = document.getElementById('webcamBox');
+        if (!box) return;
+        if (!document.fullscreenElement) {
+            box.requestFullscreen().catch(() => { });
+        } else {
+            document.exitFullscreen().catch(() => { });
         }
-        const ovCtx = edgeOverlayCanvas.getContext('2d');
-        ovCtx.clearRect(0, 0, displayW, displayH);
+    }
 
-        const scaleFactor = 4;
-        const procW = Math.floor(displayW / scaleFactor);
-        const procH = Math.floor(displayH / scaleFactor);
+    const CLASS_STYLES = {
+        'wrapper': { bg: 'wrapper', label: 'WRAPPER', quality: 'High Quality (Pembungkus Luar)' },
+        'binder': { bg: 'binder', label: 'BINDER', quality: 'Medium Quality (Pengikat Tengah)' },
+        'filler': { bg: 'filler', label: 'FILLER', quality: 'Low Quality (Pengisi Inti)' },
+        'unknown': { bg: 'unknown', label: 'TIDAK DIKENALI', quality: 'Bukan Daun Tembakau' }
+    };
 
-        if (!window._edgeProcCanvas) {
-            window._edgeProcCanvas = document.createElement('canvas');
+    // ─────────────────────────────────────────────────────────────
+    // MODE SWITCHER (UPLOAD vs WEBCAM)
+    // ─────────────────────────────────────────────────────────────
+    function switchMode(mode) {
+        currentMode = mode;
+        const tabUploadBtn = document.getElementById('tabUploadBtn');
+        const tabWebcamBtn = document.getElementById('tabWebcamBtn');
+        const modeUploadSection = document.getElementById('modeUploadSection');
+        const modeWebcamSection = document.getElementById('modeWebcamSection');
+
+        if (mode === 'upload') {
+            tabUploadBtn.classList.add('active');
+            tabUploadBtn.classList.remove('text-secondary');
+            tabWebcamBtn.classList.remove('active');
+            tabWebcamBtn.classList.add('text-secondary');
+
+            modeUploadSection.classList.remove('d-none');
+            modeWebcamSection.classList.add('d-none');
+            isWebcamExpanded = false;
+            applyWebcamLayout();
+
+            // Matikan kamera jika aktif saat beralih ke mode upload
+            if (webcamStream) stopWebcam();
+        } else {
+            tabWebcamBtn.classList.add('active');
+            tabWebcamBtn.classList.remove('text-secondary');
+            tabUploadBtn.classList.remove('active');
+            tabUploadBtn.classList.add('text-secondary');
+
+            modeUploadSection.classList.add('d-none');
+            modeWebcamSection.classList.remove('d-none');
+            isWebcamExpanded = false;
+            applyWebcamLayout();
+
+            // Otomatis mulai webcam
+            startWebcam();
         }
-        if (window._edgeProcCanvas.width !== procW || window._edgeProcCanvas.height !== procH) {
-            window._edgeProcCanvas.width = procW;
-            window._edgeProcCanvas.height = procH;
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // 1. FILE UPLOAD LOGIC
+    // ─────────────────────────────────────────────────────────────
+    const fileInput = document.getElementById('fileInput');
+    const uploadZone = document.getElementById('uploadZone');
+    const previewWrapper = document.getElementById('previewWrapper');
+    const previewImg = document.getElementById('previewImg');
+    const btnClassify = document.getElementById('btnClassify');
+
+    uploadZone.addEventListener('dragover', (e) => { e.preventDefault(); uploadZone.classList.add('dragover'); });
+    uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('dragover'));
+    uploadZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        uploadZone.classList.remove('dragover');
+        if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+    });
+
+    fileInput.addEventListener('change', () => {
+        if (fileInput.files.length) handleFile(fileInput.files[0]);
+    });
+
+    function handleFile(file) {
+        if (file.size > 10 * 1024 * 1024) {
+            alert('Ukuran file melebihi 10 MB');
+            return;
         }
-        const pCtx = window._edgeProcCanvas.getContext('2d', { willReadFrequently: true });
+        selectedFile = file;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            previewImg.src = e.target.result;
+            uploadZone.classList.add('d-none');
+            previewWrapper.classList.remove('d-none');
+            btnClassify.disabled = false;
+        };
+        reader.readAsDataURL(file);
+    }
 
-        pCtx.save();
-        pCtx.translate(procW, 0);
-        pCtx.scale(-1, 1);
-        pCtx.drawImage(webcamVideo, 0, 0, procW, procH);
-        pCtx.restore();
+    function clearPreview() {
+        selectedFile = null;
+        fileInput.value = '';
+        previewImg.src = '';
+        previewWrapper.classList.add('d-none');
+        uploadZone.classList.remove('d-none');
+        btnClassify.disabled = true;
+    }
 
-        const imgData = pCtx.getImageData(0, 0, procW, procH);
-        const data = imgData.data;
-        const totalPixels = procW * procH;
+    async function classifyUploadedImage() {
+        if (!selectedFile) return;
 
-        // ── Tahap 2 & 3: Grayscale Thresholding untuk Background Putih ──
-        const mask = new Uint8Array(totalPixels);
-        let leafPixelCount = 0;
-        const marginX = Math.floor(procW * 0.07);
-        const marginY = Math.floor(procH * 0.04);
+        btnClassify.disabled = true;
+        btnClassify.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Menganalisis...';
+        document.getElementById('spinnerOverlay').classList.remove('d-none');
 
-        for (let y = marginY; y < procH - marginY; y++) {
-            for (let x = marginX; x < procW - marginX; x++) {
-                const p = y * procW + x;
-                const i = p * 4;
-                const r = data[i], g = data[i+1], b = data[i+2];
-                const gray = (r * 0.299 + g * 0.587 + b * 0.114);
-                const maxC = Math.max(r, g, b);
-                const minC = Math.min(r, g, b);
-                const sat = maxC > 0 ? (maxC - minC) / maxC : 0;
+        const formData = new FormData();
+        formData.append('gambar', selectedFile);
 
-                if ((gray <= 165) && (gray >= 15) && sat >= 0.16) {
-                    mask[p] = 1;
-                    leafPixelCount++;
-                }
+        try {
+            const res = await fetch('/api/conveyor/predict', { method: 'POST', body: formData });
+            const json = await res.json();
+
+            if (json.success && json.data) {
+                displayClassificationResult(json.data);
+                loadHistory();
+            } else {
+                alert(json.message || 'Gagal melakukan klasifikasi');
             }
+        } catch (err) {
+            alert('Kesalahan jaringan: ' + err.message);
+        } finally {
+            document.getElementById('spinnerOverlay').classList.add('d-none');
+            btnClassify.disabled = false;
+            btnClassify.innerHTML = '<i class="bi bi-play-circle me-1"></i> Klasifikasikan Daun';
         }
+    }
 
-        if (leafPixelCount > totalPixels * 0.035) {
-            // ── Tahap 4 & 5: Gambar tepi kontur daun secara ringan ──
-            ovCtx.save();
-            ovCtx.lineWidth = 2;
-            ovCtx.strokeStyle = '#00FF66';
-            ovCtx.beginPath();
+    // ─────────────────────────────────────────────────────────────
+    // 2. LIVE WEBCAM & REALTIME GRAYSCALE OVERLAY
+    // ─────────────────────────────────────────────────────────────
+    const webcamVideo = document.getElementById('webcamVideo');
+    const edgeOverlayCanvas = document.getElementById('edgeOverlayCanvas');
+    const webcamCanvas = document.getElementById('webcamCanvas');
+    const btnWebcamText = document.getElementById('btnWebcamText');
+    const btnToggleWebcamBtn = document.getElementById('btnToggleWebcam');
+    const autoScanBadge = document.getElementById('autoScanBadge');
+    const liveScanCount = document.getElementById('liveScanCount');
 
-            const scale = scaleFactor;
-            for (let y = 1; y < procH - 1; y++) {
-                for (let x = 1; x < procW - 1; x++) {
-                    const idx = y * procW + x;
-                    if (mask[idx] === 1) {
-                        const isEdge = (mask[idx-1] === 0 || mask[idx+1] === 0 ||
-                                        mask[idx-procW] === 0 || mask[idx+procW] === 0);
-                        if (isEdge) {
-                            ovCtx.rect(x * scale, y * scale, scale, scale);
-                        }
+    let lastEdgeDrawTime = 0;
+
+    function renderLiveLeafEdges(now) {
+        if (!webcamStream || webcamVideo.paused || webcamVideo.ended) return;
+
+        // Batasi ke ~10 FPS (100ms) agar CPU browser ringan dan panel kanan responsif instan
+        if (now && (now - lastEdgeDrawTime) < 100) {
+            edgeAnimId = requestAnimationFrame(renderLiveLeafEdges);
+            return;
+        }
+        lastEdgeDrawTime = now || performance.now();
+
+        const displayW = webcamVideo.clientWidth;
+        const displayH = webcamVideo.clientHeight;
+        if (displayW > 0 && displayH > 0) {
+            if (edgeOverlayCanvas.width !== displayW || edgeOverlayCanvas.height !== displayH) {
+                edgeOverlayCanvas.width = displayW;
+                edgeOverlayCanvas.height = displayH;
+            }
+            const ovCtx = edgeOverlayCanvas.getContext('2d');
+            ovCtx.clearRect(0, 0, displayW, displayH);
+
+            const scaleFactor = 4;
+            const procW = Math.floor(displayW / scaleFactor);
+            const procH = Math.floor(displayH / scaleFactor);
+
+            if (!window._edgeProcCanvas) {
+                window._edgeProcCanvas = document.createElement('canvas');
+            }
+            if (window._edgeProcCanvas.width !== procW || window._edgeProcCanvas.height !== procH) {
+                window._edgeProcCanvas.width = procW;
+                window._edgeProcCanvas.height = procH;
+            }
+            const pCtx = window._edgeProcCanvas.getContext('2d', { willReadFrequently: true });
+
+            pCtx.save();
+            pCtx.translate(procW, 0);
+            pCtx.scale(-1, 1);
+            pCtx.drawImage(webcamVideo, 0, 0, procW, procH);
+            pCtx.restore();
+
+            const imgData = pCtx.getImageData(0, 0, procW, procH);
+            const data = imgData.data;
+            const totalPixels = procW * procH;
+
+            // ── Tahap 2 & 3: Grayscale Thresholding untuk Background Putih ──
+            const mask = new Uint8Array(totalPixels);
+            let leafPixelCount = 0;
+            const marginX = Math.floor(procW * 0.07);
+            const marginY = Math.floor(procH * 0.04);
+
+            for (let y = marginY; y < procH - marginY; y++) {
+                for (let x = marginX; x < procW - marginX; x++) {
+                    const p = y * procW + x;
+                    const i = p * 4;
+                    const r = data[i], g = data[i + 1], b = data[i + 2];
+                    const gray = (r * 0.299 + g * 0.587 + b * 0.114);
+                    const maxC = Math.max(r, g, b);
+                    const minC = Math.min(r, g, b);
+                    const sat = maxC > 0 ? (maxC - minC) / maxC : 0;
+
+                    if ((gray <= 165) && (gray >= 15) && sat >= 0.16) {
+                        mask[p] = 1;
+                        leafPixelCount++;
                     }
                 }
             }
-            ovCtx.stroke();
-            ovCtx.restore();
+
+            if (leafPixelCount > totalPixels * 0.035) {
+                // ── Tahap 4 & 5: Gambar tepi kontur daun secara ringan ──
+                ovCtx.save();
+                ovCtx.lineWidth = 2;
+                ovCtx.strokeStyle = '#00FF66';
+                ovCtx.beginPath();
+
+                const scale = scaleFactor;
+                for (let y = 1; y < procH - 1; y++) {
+                    for (let x = 1; x < procW - 1; x++) {
+                        const idx = y * procW + x;
+                        if (mask[idx] === 1) {
+                            const isEdge = (mask[idx - 1] === 0 || mask[idx + 1] === 0 ||
+                                mask[idx - procW] === 0 || mask[idx + procW] === 0);
+                            if (isEdge) {
+                                ovCtx.rect(x * scale, y * scale, scale, scale);
+                            }
+                        }
+                    }
+                }
+                ovCtx.stroke();
+                ovCtx.restore();
+            }
         }
+
+        edgeAnimId = requestAnimationFrame(renderLiveLeafEdges);
     }
 
-    edgeAnimId = requestAnimationFrame(renderLiveLeafEdges);
-}
+    async function startWebcam() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            alert("Browser memblokir kamera di alamat ini. Buka via http://localhost:5000");
+            return;
+        }
 
-async function startWebcam() {
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        alert("Browser memblokir kamera di alamat ini. Buka via http://localhost:5000");
-        return;
-    }
-
-    try {
-        let stream = null;
         try {
-            stream = await navigator.mediaDevices.getUserMedia({
-                video: { width: { ideal: 1280 }, height: { ideal: 720 } }
-            });
-        } catch (e1) {
-            stream = await navigator.mediaDevices.getUserMedia({ video: true });
+            let stream = null;
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({
+                    video: { width: { ideal: 1280 }, height: { ideal: 720 } }
+                });
+            } catch (e1) {
+                stream = await navigator.mediaDevices.getUserMedia({ video: true });
+            }
+
+            webcamStream = stream;
+            webcamVideo.srcObject = webcamStream;
+            webcamVideo.muted = true;
+            await webcamVideo.play();
+
+            btnWebcamText.innerText = "Matikan Kamera";
+            btnToggleWebcamBtn.classList.replace('btn-emerald', 'btn-danger');
+            autoScanBadge.className = "badge bg-success rounded-pill small";
+            autoScanBadge.textContent = "Siap Pindai Daun";
+            beltState = 'IDLE';
+            emptyFrameStreak = 0;
+            stillStreak = 0;
+            prevScanGray = null;
+
+            if (edgeAnimId) cancelAnimationFrame(edgeAnimId);
+            edgeAnimId = requestAnimationFrame(renderLiveLeafEdges);
+
+            // Cek stabilitas gerakan tiap 300ms — hanya crop & klasifikasi saat daun benar-benar diam
+            setTimeout(() => {
+                if (webcamStream) {
+                    autoScanFrame();
+                    autoScanTimer = setInterval(autoScanFrame, 300);
+                }
+            }, 400);
+
+        } catch (err) {
+            console.error("Gagal membuka webcam:", err);
+            alert("Gagal mengakses kamera: " + (err.message || err.name));
         }
+    }
 
-        webcamStream = stream;
-        webcamVideo.srcObject = webcamStream;
-        webcamVideo.muted = true;
-        await webcamVideo.play();
-
-        btnWebcamText.innerText = "Matikan Kamera";
-        btnToggleWebcamBtn.classList.replace('btn-emerald', 'btn-danger');
-        autoScanBadge.className = "badge bg-success rounded-pill small";
-        autoScanBadge.textContent = "Siap Pindai Daun";
+    function stopWebcam() {
+        if (autoScanTimer) {
+            clearInterval(autoScanTimer);
+            autoScanTimer = null;
+        }
+        if (webcamStream) {
+            webcamStream.getTracks().forEach(track => track.stop());
+            webcamStream = null;
+        }
+        if (edgeAnimId) {
+            cancelAnimationFrame(edgeAnimId);
+            edgeAnimId = null;
+        }
+        if (edgeOverlayCanvas) {
+            const ovCtx = edgeOverlayCanvas.getContext('2d');
+            ovCtx.clearRect(0, 0, edgeOverlayCanvas.width, edgeOverlayCanvas.height);
+        }
+        webcamVideo.srcObject = null;
+        btnWebcamText.innerText = "Mulai Kamera";
+        btnToggleWebcamBtn.classList.replace('btn-danger', 'btn-emerald');
+        autoScanBadge.className = "badge bg-secondary rounded-pill small";
+        autoScanBadge.textContent = "Kamera Nonaktif";
+        isScanning = false;
         beltState = 'IDLE';
         emptyFrameStreak = 0;
         stillStreak = 0;
         prevScanGray = null;
-
-        if (edgeAnimId) cancelAnimationFrame(edgeAnimId);
-        edgeAnimId = requestAnimationFrame(renderLiveLeafEdges);
-
-        // Cek stabilitas gerakan tiap 300ms — hanya crop & klasifikasi saat daun benar-benar diam
-        setTimeout(() => {
-            if (webcamStream) {
-                autoScanFrame();
-                autoScanTimer = setInterval(autoScanFrame, 300);
-            }
-        }, 400);
-
-    } catch (err) {
-        console.error("Gagal membuka webcam:", err);
-        alert("Gagal mengakses kamera: " + (err.message || err.name));
     }
-}
 
-function stopWebcam() {
-    if (autoScanTimer) {
-        clearInterval(autoScanTimer);
-        autoScanTimer = null;
+    function toggleWebcam() {
+        if (webcamStream) stopWebcam();
+        else startWebcam();
     }
-    if (webcamStream) {
-        webcamStream.getTracks().forEach(track => track.stop());
-        webcamStream = null;
+
+    async function captureWebcamBlob() {
+        if (!webcamVideo || !webcamStream) return null;
+        // Gunakan rasio aspek asli kamera (maks lebar 960px) agar gambar daun tidak gepeng/terdistorsi
+        const srcW = webcamVideo.videoWidth || webcamVideo.clientWidth || 640;
+        const srcH = webcamVideo.videoHeight || webcamVideo.clientHeight || 360;
+        const scale = srcW > 960 ? (960 / srcW) : 1;
+        const targetWidth = Math.round(srcW * scale);
+        const targetHeight = Math.round(srcH * scale);
+
+        webcamCanvas.width = targetWidth;
+        webcamCanvas.height = targetHeight;
+        const ctx = webcamCanvas.getContext('2d');
+
+        // Mirror image horizontally to match live preview
+        ctx.save();
+        ctx.translate(targetWidth, 0);
+        ctx.scale(-1, 1);
+        ctx.drawImage(webcamVideo, 0, 0, targetWidth, targetHeight);
+        ctx.restore();
+
+        return new Promise(resolve => webcamCanvas.toBlob(resolve, 'image/jpeg', 0.90));
     }
-    if (edgeAnimId) {
-        cancelAnimationFrame(edgeAnimId);
-        edgeAnimId = null;
-    }
-    if (edgeOverlayCanvas) {
-        const ovCtx = edgeOverlayCanvas.getContext('2d');
-        ovCtx.clearRect(0, 0, edgeOverlayCanvas.width, edgeOverlayCanvas.height);
-    }
-    webcamVideo.srcObject = null;
-    btnWebcamText.innerText = "Mulai Kamera";
-    btnToggleWebcamBtn.classList.replace('btn-danger', 'btn-emerald');
-    autoScanBadge.className = "badge bg-secondary rounded-pill small";
-    autoScanBadge.textContent = "Kamera Nonaktif";
-    isScanning = false;
-    beltState = 'IDLE';
-    emptyFrameStreak = 0;
-    stillStreak = 0;
-    prevScanGray = null;
-}
 
-function toggleWebcam() {
-    if (webcamStream) stopWebcam();
-    else startWebcam();
-}
+    let beltState = 'IDLE';       // 'IDLE' = siap pindai daun baru | 'WAIT_CLEAR' = tunggu daun keluar
+    let emptyFrameStreak = 0;     // hitung frame kosong berturut-turut setelah daun selesai disortir
+    let stillStreak = 0;          // hitung frame berurutan saat daun benar-benar diam
+    let prevScanGray = null;      // buffer grayscale ringan untuk deteksi gerakan daun
 
-async function captureWebcamBlob() {
-    if (!webcamVideo || !webcamStream) return null;
-    // Gunakan rasio aspek asli kamera (maks lebar 960px) agar gambar daun tidak gepeng/terdistorsi
-    const srcW = webcamVideo.videoWidth || webcamVideo.clientWidth || 640;
-    const srcH = webcamVideo.videoHeight || webcamVideo.clientHeight || 360;
-    const scale = srcW > 960 ? (960 / srcW) : 1;
-    const targetWidth = Math.round(srcW * scale);
-    const targetHeight = Math.round(srcH * scale);
+    function inspectFrameMotionAndLeaf() {
+        const mw = 160, mh = 90;
+        if (!window._motionCanvas) {
+            window._motionCanvas = document.createElement('canvas');
+            window._motionCanvas.width = mw;
+            window._motionCanvas.height = mh;
+        }
+        const mCtx = window._motionCanvas.getContext('2d', { willReadFrequently: true });
+        mCtx.save();
+        mCtx.translate(mw, 0);
+        mCtx.scale(-1, 1);
+        mCtx.drawImage(webcamVideo, 0, 0, mw, mh);
+        mCtx.restore();
 
-    webcamCanvas.width = targetWidth;
-    webcamCanvas.height = targetHeight;
-    const ctx = webcamCanvas.getContext('2d');
+        const data = mCtx.getImageData(0, 0, mw, mh).data;
+        const total = mw * mh;
+        const currGray = new Uint8Array(total);
+        let leafPixels = 0;
+        const marginX = Math.floor(mw * 0.07);
+        const marginY = Math.floor(mh * 0.04);
 
-    // Mirror image horizontally to match live preview
-    ctx.save();
-    ctx.translate(targetWidth, 0);
-    ctx.scale(-1, 1);
-    ctx.drawImage(webcamVideo, 0, 0, targetWidth, targetHeight);
-    ctx.restore();
+        for (let y = 0; y < mh; y++) {
+            for (let x = 0; x < mw; x++) {
+                const p = y * mw + x;
+                const i = p * 4;
+                const r = data[i], g = data[i + 1], b = data[i + 2];
+                const gray = Math.round(r * 0.299 + g * 0.587 + b * 0.114);
+                currGray[p] = gray;
 
-    return new Promise(resolve => webcamCanvas.toBlob(resolve, 'image/jpeg', 0.90));
-}
-
-let beltState = 'IDLE';       // 'IDLE' = siap pindai daun baru | 'WAIT_CLEAR' = tunggu daun keluar
-let emptyFrameStreak = 0;     // hitung frame kosong berturut-turut setelah daun selesai disortir
-let stillStreak = 0;          // hitung frame berurutan saat daun benar-benar diam
-let prevScanGray = null;      // buffer grayscale ringan untuk deteksi gerakan daun
-
-function inspectFrameMotionAndLeaf() {
-    const mw = 160, mh = 90;
-    if (!window._motionCanvas) {
-        window._motionCanvas = document.createElement('canvas');
-        window._motionCanvas.width = mw;
-        window._motionCanvas.height = mh;
-    }
-    const mCtx = window._motionCanvas.getContext('2d', { willReadFrequently: true });
-    mCtx.save();
-    mCtx.translate(mw, 0);
-    mCtx.scale(-1, 1);
-    mCtx.drawImage(webcamVideo, 0, 0, mw, mh);
-    mCtx.restore();
-
-    const data = mCtx.getImageData(0, 0, mw, mh).data;
-    const total = mw * mh;
-    const currGray = new Uint8Array(total);
-    let leafPixels = 0;
-    const marginX = Math.floor(mw * 0.07);
-    const marginY = Math.floor(mh * 0.04);
-
-    for (let y = 0; y < mh; y++) {
-        for (let x = 0; x < mw; x++) {
-            const p = y * mw + x;
-            const i = p * 4;
-            const r = data[i], g = data[i+1], b = data[i+2];
-            const gray = Math.round(r * 0.299 + g * 0.587 + b * 0.114);
-            currGray[p] = gray;
-
-            if (x >= marginX && x < mw - marginX && y >= marginY && y < mh - marginY) {
-                const maxC = Math.max(r, g, b);
-                const minC = Math.min(r, g, b);
-                const sat = maxC > 0 ? (maxC - minC) / maxC : 0;
-                if (gray <= 165 && gray >= 15 && sat >= 0.16) {
-                    leafPixels++;
+                if (x >= marginX && x < mw - marginX && y >= marginY && y < mh - marginY) {
+                    const maxC = Math.max(r, g, b);
+                    const minC = Math.min(r, g, b);
+                    const sat = maxC > 0 ? (maxC - minC) / maxC : 0;
+                    if (gray <= 165 && gray >= 15 && sat >= 0.16) {
+                        leafPixels++;
+                    }
                 }
             }
         }
-    }
 
-    const hasLeafCandidate = leafPixels > total * 0.035;
-    let isStill = false;
+        const hasLeafCandidate = leafPixels > total * 0.035;
+        let isStill = false;
 
-    if (prevScanGray && prevScanGray.length === total) {
-        let diffSum = 0;
-        let changedCount = 0;
-        let activePixels = 0;
-        for (let y = marginY; y < mh - marginY; y++) {
-            for (let x = marginX; x < mw - marginX; x++) {
-                const p = y * mw + x;
-                const d = Math.abs(currGray[p] - prevScanGray[p]);
-                diffSum += d;
-                if (d > 18) changedCount++;
-                activePixels++;
+        if (prevScanGray && prevScanGray.length === total) {
+            let diffSum = 0;
+            let changedCount = 0;
+            let activePixels = 0;
+            for (let y = marginY; y < mh - marginY; y++) {
+                for (let x = marginX; x < mw - marginX; x++) {
+                    const p = y * mw + x;
+                    const d = Math.abs(currGray[p] - prevScanGray[p]);
+                    diffSum += d;
+                    if (d > 18) changedCount++;
+                    activePixels++;
+                }
             }
+            const meanDiff = diffSum / Math.max(1, activePixels);
+            const changedRatio = changedCount / Math.max(1, activePixels);
+            // Benar-benar diam jika rata-rata perubahan piksel kecil dan piksel bergerak < 2%
+            isStill = (meanDiff <= 2.8) && (changedRatio <= 0.02);
         }
-        const meanDiff = diffSum / Math.max(1, activePixels);
-        const changedRatio = changedCount / Math.max(1, activePixels);
-        // Benar-benar diam jika rata-rata perubahan piksel kecil dan piksel bergerak < 2%
-        isStill = (meanDiff <= 2.8) && (changedRatio <= 0.02);
+
+        prevScanGray = currGray;
+        return { hasLeafCandidate, isStill };
     }
 
-    prevScanGray = currGray;
-    return { hasLeafCandidate, isStill };
-}
-
-function resetResultToWaiting() {
-    document.getElementById('resultSection').classList.add('d-none');
-    document.getElementById('placeholderSection').classList.remove('d-none');
-}
-
-async function autoScanFrame(forceManual = false) {
-    if (!webcamStream || isScanning) return;
-
-    // Pada mode auto: pastikan daun sudah masuk & BENAR-BENAR DIAM sebelum crop & klasifikasi
-    if (!forceManual && beltState === 'IDLE') {
-        const { hasLeafCandidate, isStill } = inspectFrameMotionAndLeaf();
-        if (!hasLeafCandidate) {
-            stillStreak = 0;
-            autoScanBadge.className = "badge bg-success rounded-pill small";
-            autoScanBadge.textContent = "Siap Pindai Daun";
-            return;
-        }
-        if (!isStill) {
-            stillStreak = 0;
-            autoScanBadge.className = "badge bg-warning text-dark rounded-pill small";
-            autoScanBadge.textContent = "Daun Bergerak (Tunggu Diam...)";
-            return;
-        }
-        stillStreak++;
-        if (stillStreak < 2) {
-            autoScanBadge.className = "badge bg-warning text-dark rounded-pill small";
-            autoScanBadge.textContent = "Menstabilkan Posisi...";
-            return;
-        }
-        autoScanBadge.className = "badge bg-primary rounded-pill small";
-        autoScanBadge.textContent = "Memindai Daun Diam...";
+    function resetResultToWaiting() {
+        document.getElementById('resultSection').classList.add('d-none');
+        document.getElementById('placeholderSection').classList.remove('d-none');
     }
 
-    isScanning = true;
+    async function autoScanFrame(forceManual = false) {
+        if (!webcamStream || isScanning) return;
 
-    try {
-        const blob = await captureWebcamBlob();
-        if (!blob) { isScanning = false; return; }
+        // Pada mode auto: pastikan daun sudah masuk & BENAR-BENAR DIAM sebelum crop & klasifikasi
+        if (!forceManual && beltState === 'IDLE') {
+            const { hasLeafCandidate, isStill } = inspectFrameMotionAndLeaf();
+            if (!hasLeafCandidate) {
+                stillStreak = 0;
+                autoScanBadge.className = "badge bg-success rounded-pill small";
+                autoScanBadge.textContent = "Siap Pindai Daun";
+                return;
+            }
+            if (!isStill) {
+                stillStreak = 0;
+                autoScanBadge.className = "badge bg-warning text-dark rounded-pill small";
+                autoScanBadge.textContent = "Daun Bergerak (Tunggu Diam...)";
+                return;
+            }
+            stillStreak++;
+            if (stillStreak < 2) {
+                autoScanBadge.className = "badge bg-warning text-dark rounded-pill small";
+                autoScanBadge.textContent = "Menstabilkan Posisi...";
+                return;
+            }
+            autoScanBadge.className = "badge bg-primary rounded-pill small";
+            autoScanBadge.textContent = "Memindai Daun Diam...";
+        }
 
-        const formData = new FormData();
-        formData.append('gambar', blob, 'webcam_scan.jpg');
-        formData.append('source', 'webcam');
+        isScanning = true;
 
-        // Jika masih menunggu daun sebelumnya meninggalkan konveyor, cek cepat saja (tanpa inferensi AI)
-        if (beltState === 'WAIT_CLEAR' && !forceManual) {
-            formData.append('check_only', '1');
+        try {
+            const blob = await captureWebcamBlob();
+            if (!blob) { isScanning = false; return; }
+
+            const formData = new FormData();
+            formData.append('gambar', blob, 'webcam_scan.jpg');
+            formData.append('source', 'webcam');
+
+            // Jika masih menunggu daun sebelumnya meninggalkan konveyor, cek cepat saja (tanpa inferensi AI)
+            if (beltState === 'WAIT_CLEAR' && !forceManual) {
+                formData.append('check_only', '1');
+                const res = await fetch('/api/conveyor/predict', { method: 'POST', body: formData });
+                const json = await res.json();
+                const hasLeaf = !!(json.success && json.data && json.data.has_leaf);
+
+                if (!hasLeaf) {
+                    emptyFrameStreak++;
+                    if (emptyFrameStreak >= 2) {
+                        // Daun sudah pergi & belt kosong bersih -> siap terima daun baru & reset tampilan kanan
+                        beltState = 'IDLE';
+                        emptyFrameStreak = 0;
+                        stillStreak = 0;
+                        prevScanGray = null;
+                        autoScanBadge.className = "badge bg-success rounded-pill small";
+                        autoScanBadge.textContent = "Siap Pindai Daun";
+                        resetResultToWaiting();
+                    }
+                } else {
+                    emptyFrameStreak = 0;
+                }
+                return;
+            }
+
             const res = await fetch('/api/conveyor/predict', { method: 'POST', body: formData });
             const json = await res.json();
-            const hasLeaf = !!(json.success && json.data && json.data.has_leaf);
 
-            if (!hasLeaf) {
-                emptyFrameStreak++;
-                if (emptyFrameStreak >= 2) {
-                    // Daun sudah pergi & belt kosong bersih -> siap terima daun baru & reset tampilan kanan
-                    beltState = 'IDLE';
+            if (json.success && json.data) {
+                const hasil = (json.data.hasil_klasifikasi || '').toLowerCase();
+                const isLeaf = hasil === 'wrapper' || hasil === 'binder' || hasil === 'filler';
+
+                if (isLeaf && json.data.id && json.data.id > 0) {
+                    // Daun berhasil terklasifikasi — langsung tampilkan hasil & tunggu hingga daun lewat
+                    scanCount++;
+                    liveScanCount.textContent = scanCount;
+                    displayClassificationResult(json.data);
+                    loadHistory();
+
+                    beltState = 'WAIT_CLEAR';
                     emptyFrameStreak = 0;
                     stillStreak = 0;
                     prevScanGray = null;
-                    autoScanBadge.className = "badge bg-success rounded-pill small";
-                    autoScanBadge.textContent = "Siap Pindai Daun";
-                    resetResultToWaiting();
+                    autoScanBadge.className = "badge bg-info text-dark rounded-pill small";
+                    autoScanBadge.textContent = "Terklasifikasi (Tunggu Lewat)";
+                } else {
+                    stillStreak = 0;
                 }
-            } else {
-                emptyFrameStreak = 0;
             }
+        } catch (err) {
+            console.error("Auto scan error:", err);
+        } finally {
+            isScanning = false;
+        }
+    }
+
+    function manualCaptureFrame() {
+        if (!webcamStream) {
+            alert("Nyalakan webcam terlebih dahulu.");
             return;
         }
+        autoScanFrame(true);
+    }
 
-        const res = await fetch('/api/conveyor/predict', { method: 'POST', body: formData });
-        const json = await res.json();
+    // ─────────────────────────────────────────────────────────────
+    // 3. DISPLAY RESULTS
+    // ─────────────────────────────────────────────────────────────
+    function displayClassificationResult(data) {
+        document.getElementById('placeholderSection').classList.add('d-none');
+        document.getElementById('resultSection').classList.remove('d-none');
 
-        if (json.success && json.data) {
-            const hasil = (json.data.hasil_klasifikasi || '').toLowerCase();
-            const isLeaf = hasil === 'wrapper' || hasil === 'binder' || hasil === 'filler';
+        const label = (data.hasil_klasifikasi || 'unknown').toLowerCase();
+        const style = CLASS_STYLES[label] || CLASS_STYLES['unknown'];
+        const conf = data.confidence_score || 0;
 
-            if (isLeaf && json.data.id && json.data.id > 0) {
-                // Daun berhasil terklasifikasi — langsung tampilkan hasil & tunggu hingga daun lewat
-                scanCount++;
-                liveScanCount.textContent = scanCount;
-                displayClassificationResult(json.data);
-                loadHistory();
+        // Header card
+        const header = document.getElementById('resultHeader');
+        header.className = 'result-header ' + style.bg;
+        document.getElementById('resultLabel').textContent = style.label;
+        document.getElementById('resultQuality').textContent = data.kualitas || style.quality;
 
-                beltState = 'WAIT_CLEAR';
-                emptyFrameStreak = 0;
-                stillStreak = 0;
-                prevScanGray = null;
-                autoScanBadge.className = "badge bg-info text-dark rounded-pill small";
-                autoScanBadge.textContent = "Terklasifikasi (Tunggu Lewat)";
-            } else {
-                stillStreak = 0;
+        // Stats
+        document.getElementById('resultConfidence').textContent = (conf * 100).toFixed(1) + '%';
+        const edge = data.garis_tepi;
+        document.getElementById('resultEdge').innerHTML = (edge && edge.terdeteksi)
+            ? '<span class="text-success"><i class="bi bi-check-circle-fill"></i> Terdeteksi</span>'
+            : '<span class="text-secondary"><i class="bi bi-dash-circle"></i> Tidak</span>';
+        document.getElementById('resultTimestamp').textContent = data.timestamp_display
+            ? data.timestamp_display.split(' ')[1] || data.timestamp_display
+            : new Date().toLocaleTimeString('id-ID');
+
+        // Probabilitas 3 kelas
+        const probs = data.probabilities || {};
+        setBar('Wrapper', probs.wrapper || 0);
+        setBar('Binder', probs.binder || 0);
+        setBar('Filler', probs.filler || 0);
+
+        // Multi-label detail
+        if (probs.multilabel) {
+            const section = document.getElementById('multilabelSection');
+            section.classList.remove('d-none');
+            const grid = document.getElementById('multilabelGrid');
+            grid.innerHTML = '';
+            const labelMap = {
+                'Low': '🔻 Low',
+                'Binder_Medium': '🟡 Binder (Med)',
+                'Filler': '🔴 Filler',
+                'Quality': '✨ Quality',
+                'Wrapper_High': '🟢 Wrapper (High)'
+            };
+            for (const [key, val] of Object.entries(probs.multilabel)) {
+                const active = val > 0.5;
+                const chip = document.createElement('div');
+                chip.className = 'multilabel-chip ' + (active ? 'active' : 'inactive');
+                chip.innerHTML = `<div>${labelMap[key] || key}</div><div class="fs-5">${(val * 100).toFixed(1)}%</div>`;
+                grid.appendChild(chip);
             }
         }
-    } catch (err) {
-        console.error("Auto scan error:", err);
-    } finally {
-        isScanning = false;
-    }
-}
 
-function manualCaptureFrame() {
-    if (!webcamStream) {
-        alert("Nyalakan webcam terlebih dahulu.");
-        return;
-    }
-    autoScanFrame(true);
-}
-
-// ─────────────────────────────────────────────────────────────
-// 3. DISPLAY RESULTS
-// ─────────────────────────────────────────────────────────────
-function displayClassificationResult(data) {
-    document.getElementById('placeholderSection').classList.add('d-none');
-    document.getElementById('resultSection').classList.remove('d-none');
-
-    const label = (data.hasil_klasifikasi || 'unknown').toLowerCase();
-    const style = CLASS_STYLES[label] || CLASS_STYLES['unknown'];
-    const conf = data.confidence_score || 0;
-
-    // Header card
-    const header = document.getElementById('resultHeader');
-    header.className = 'result-header ' + style.bg;
-    document.getElementById('resultLabel').textContent = style.label;
-    document.getElementById('resultQuality').textContent = data.kualitas || style.quality;
-
-    // Stats
-    document.getElementById('resultConfidence').textContent = (conf * 100).toFixed(1) + '%';
-    const edge = data.garis_tepi;
-    document.getElementById('resultEdge').innerHTML = (edge && edge.terdeteksi)
-        ? '<span class="text-success"><i class="bi bi-check-circle-fill"></i> Terdeteksi</span>'
-        : '<span class="text-secondary"><i class="bi bi-dash-circle"></i> Tidak</span>';
-    document.getElementById('resultTimestamp').textContent = data.timestamp_display
-        ? data.timestamp_display.split(' ')[1] || data.timestamp_display
-        : new Date().toLocaleTimeString('id-ID');
-
-    // Probabilitas 3 kelas
-    const probs = data.probabilities || {};
-    setBar('Wrapper', probs.wrapper || 0);
-    setBar('Binder', probs.binder || 0);
-    setBar('Filler', probs.filler || 0);
-
-    // Multi-label detail
-    if (probs.multilabel) {
-        const section = document.getElementById('multilabelSection');
-        section.classList.remove('d-none');
-        const grid = document.getElementById('multilabelGrid');
-        grid.innerHTML = '';
-        const labelMap = {
-            'Low': '🔻 Low',
-            'Binder_Medium': '🟡 Binder (Med)',
-            'Filler': '🔴 Filler',
-            'Quality': '✨ Quality',
-            'Wrapper_High': '🟢 Wrapper (High)'
-        };
-        for (const [key, val] of Object.entries(probs.multilabel)) {
-            const active = val > 0.5;
-            const chip = document.createElement('div');
-            chip.className = 'multilabel-chip ' + (active ? 'active' : 'inactive');
-            chip.innerHTML = `<div>${labelMap[key] || key}</div><div class="fs-5">${(val * 100).toFixed(1)}%</div>`;
-            grid.appendChild(chip);
-        }
-    }
-
-    // Canny edge details
-    if (edge) {
-        const edgeSection = document.getElementById('edgeSection');
-        edgeSection.classList.remove('d-none');
-        document.getElementById('edgeDetail').innerHTML = `
+        // Canny edge details
+        if (edge) {
+            const edgeSection = document.getElementById('edgeSection');
+            edgeSection.classList.remove('d-none');
+            document.getElementById('edgeDetail').innerHTML = `
             Jumlah Kontur: <strong>${edge.jumlah_kontur || 0}</strong> &nbsp;|&nbsp;
             Rasio Area Daun: <strong>${((edge.rasio_area_daun || 0) * 100).toFixed(1)}%</strong>
         `;
-    }
-
-    // Annotated image
-    if (data.gambar_url) {
-        const annotatedSection = document.getElementById('annotatedSection');
-        annotatedSection.classList.remove('d-none');
-        document.getElementById('annotatedImg').src = data.gambar_url;
-    }
-}
-
-function setBar(name, val) {
-    const pct = (val * 100).toFixed(1);
-    document.getElementById('prob' + name).textContent = pct + '%';
-    document.getElementById('bar' + name).style.width = pct + '%';
-}
-
-// ─────────────────────────────────────────────────────────────
-// 4. RIWAYAT KLASIFIKASI TERAKHIR
-// ─────────────────────────────────────────────────────────────
-async function loadHistory() {
-    try {
-        const res = await fetch('/api/conveyor/history?limit=10');
-        const json = await res.json();
-        const tbody = document.getElementById('historyBody');
-
-        if (!json.success || !json.data || json.data.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-4">Belum ada riwayat klasifikasi tersimpan</td></tr>';
-            return;
         }
 
-        tbody.innerHTML = json.data.map(r => {
-            const badge = (r.hasil_klasifikasi || 'unknown').toLowerCase();
-            const conf = r.confidence_percent ? r.confidence_percent.toFixed(1) : ((r.confidence_score || 0) * 100).toFixed(1);
-            const thumbHtml = r.gambar_url
-                ? `<img src="${r.gambar_url}" style="height:36px;width:36px;object-fit:cover;border-radius:6px;" loading="lazy">`
-                : '<span class="text-muted">—</span>';
-            return `<tr>
+        // Annotated image
+        if (data.gambar_url) {
+            const annotatedSection = document.getElementById('annotatedSection');
+            annotatedSection.classList.remove('d-none');
+            document.getElementById('annotatedImg').src = data.gambar_url;
+        }
+    }
+
+    function setBar(name, val) {
+        const pct = (val * 100).toFixed(1);
+        document.getElementById('prob' + name).textContent = pct + '%';
+        document.getElementById('bar' + name).style.width = pct + '%';
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // 4. RIWAYAT KLASIFIKASI TERAKHIR
+    // ─────────────────────────────────────────────────────────────
+    async function loadHistory() {
+        try {
+            const res = await fetch('/api/conveyor/history?limit=10');
+            const json = await res.json();
+            const tbody = document.getElementById('historyBody');
+
+            if (!json.success || !json.data || json.data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-4">Belum ada riwayat klasifikasi tersimpan</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = json.data.map(r => {
+                const badge = (r.hasil_klasifikasi || 'unknown').toLowerCase();
+                const conf = r.confidence_percent ? r.confidence_percent.toFixed(1) : ((r.confidence_score || 0) * 100).toFixed(1);
+                const thumbHtml = r.gambar_url
+                    ? `<img src="${r.gambar_url}" style="height:36px;width:36px;object-fit:cover;border-radius:6px;" loading="lazy">`
+                    : '<span class="text-muted">—</span>';
+                return `<tr>
                 <td class="ps-3 small text-secondary">${r.timestamp_display || '—'}</td>
                 <td><span class="history-badge ${badge}">${badge}</span></td>
                 <td class="fw-semibold">${conf}%</td>
                 <td class="pe-3 text-end">${thumbHtml}</td>
             </tr>`;
-        }).join('');
-    } catch (e) {
-        console.error('Gagal memuat riwayat:', e);
+            }).join('');
+        } catch (e) {
+            console.error('Gagal memuat riwayat:', e);
+        }
     }
-}
 
-document.addEventListener('DOMContentLoaded', loadHistory);
+    document.addEventListener('DOMContentLoaded', loadHistory);
 </script>
 {% endblock %}

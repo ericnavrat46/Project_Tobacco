@@ -2,6 +2,141 @@
 
 {% block title %}Pengaturan Sistem - TobaccoGuard{% endblock %}
 
+{% block head %}
+<style>
+    /* ── Fan Control Confirmation Popup ─────────────────── */
+    .fan-modal-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(10, 12, 18, 0.62);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        z-index: 2050;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1rem;
+        opacity: 0;
+        visibility: hidden;
+        transition: opacity 0.25s ease, visibility 0.25s ease;
+    }
+
+    .fan-modal-backdrop.show {
+        opacity: 1;
+        visibility: visible;
+    }
+
+    .fan-modal-card {
+        width: 100%;
+        max-width: 440px;
+        background: var(--bg-surface, #ffffff);
+        color: var(--text-primary, #121417);
+        border: 1px solid var(--border-color-strong, #d2cfc5);
+        border-radius: 1.25rem;
+        padding: 1.75rem;
+        box-shadow: 0 24px 64px rgba(0, 0, 0, 0.28);
+        transform: translateY(18px) scale(0.94);
+        transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+        text-align: center;
+        position: relative;
+        overflow: hidden;
+    }
+
+    .fan-modal-backdrop.show .fan-modal-card {
+        transform: translateY(0) scale(1);
+    }
+
+    .fan-modal-accent-bar {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 4px;
+        background: #15803d;
+    }
+
+    .fan-modal-icon-wrap {
+        width: 74px;
+        height: 74px;
+        border-radius: 50%;
+        margin: 0.25rem auto 1rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 2rem;
+        position: relative;
+    }
+
+    .fan-modal-icon-wrap::after {
+        content: "";
+        position: absolute;
+        inset: -6px;
+        border-radius: 50%;
+        border: 2px dashed currentColor;
+        opacity: 0.28;
+        animation: fanModalRingSpin 10s linear infinite;
+    }
+
+    @keyframes fanModalRingSpin {
+        to { transform: rotate(360deg); }
+    }
+
+    .fan-modal-icon-wrap.theme-on {
+        background: rgba(21, 128, 61, 0.14);
+        color: #16a34a;
+        box-shadow: 0 0 28px rgba(34, 197, 94, 0.22);
+    }
+
+    .fan-modal-icon-wrap.theme-off {
+        background: rgba(185, 28, 28, 0.13);
+        color: #dc2626;
+        box-shadow: 0 0 28px rgba(239, 68, 68, 0.2);
+    }
+
+    .fan-modal-icon-wrap.theme-manual {
+        background: rgba(217, 119, 6, 0.15);
+        color: #d97706;
+        box-shadow: 0 0 28px rgba(245, 158, 11, 0.22);
+    }
+
+    .fan-modal-icon-wrap.theme-auto {
+        background: rgba(14, 165, 233, 0.14);
+        color: #0284c7;
+        box-shadow: 0 0 28px rgba(56, 189, 248, 0.22);
+    }
+
+    .fan-spin-fast {
+        animation: fanModalRingSpin 1.1s linear infinite;
+    }
+
+    .fan-transition-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.55rem;
+        padding: 0.45rem 0.9rem;
+        border-radius: 999px;
+        background: var(--bg-surface-soft, #f4f3ee);
+        border: 1px solid var(--border-color, #e5e3dc);
+        font-family: var(--font-mono, monospace);
+        font-size: 0.78rem;
+        font-weight: 600;
+        margin: 0.75rem 0 1.25rem;
+    }
+
+    .fan-modal-actions {
+        display: flex;
+        gap: 0.75rem;
+    }
+
+    .fan-modal-actions .btn {
+        flex: 1;
+        padding: 0.65rem 1rem;
+        border-radius: 0.75rem;
+        font-weight: 600;
+    }
+</style>
+{% endblock %}
+
 {% block content %}
 <div class="container-fluid px-lg-4 py-3">
     <div class="mb-4">
@@ -91,6 +226,33 @@
         </form>
     </div>
 </div>
+
+<!-- Modal Konfirmasi Kontrol Kipas -->
+<div class="fan-modal-backdrop" id="fanConfirmBackdrop" role="dialog" aria-modal="true" aria-labelledby="fanModalTitle">
+    <div class="fan-modal-card">
+        <div class="fan-modal-accent-bar" id="fanModalAccent"></div>
+        <div class="fan-modal-icon-wrap theme-on" id="fanModalIconWrap">
+            <i class="bi bi-fan" id="fanModalIcon"></i>
+        </div>
+        <h5 class="fw-bold mb-2" id="fanModalTitle">Konfirmasi Perubahan Kipas</h5>
+        <p class="text-secondary small mb-1" id="fanModalDesc">
+            Apakah Anda yakin ingin mengubah pengaturan kontrol kipas?
+        </p>
+        <div class="fan-transition-pill">
+            <span class="text-secondary" id="fanModalFrom">AUTO</span>
+            <i class="bi bi-arrow-right text-secondary"></i>
+            <span id="fanModalTo">MANUAL</span>
+        </div>
+        <div class="fan-modal-actions">
+            <button type="button" class="btn btn-outline-secondary" id="fanModalCancel">
+                <i class="bi bi-x-circle me-1"></i> Batal
+            </button>
+            <button type="button" class="btn btn-success" id="fanModalConfirm">
+                <i class="bi bi-check-circle me-1"></i> Ya, Lanjutkan
+            </button>
+        </div>
+    </div>
+</div>
 {% endblock %}
 
 {% block scripts %}
@@ -176,36 +338,141 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    switchModeFan?.addEventListener('change', (e) => {
-        const isManual = e.target.checked;
-        btnManualFan.disabled = !isManual;
-        updateModeBadge(isManual);
+    // Popup Konfirmasi Keren untuk Kontrol Kipas
+    const fanConfirmBackdrop = document.getElementById('fanConfirmBackdrop');
+    const fanModalAccent = document.getElementById('fanModalAccent');
+    const fanModalIconWrap = document.getElementById('fanModalIconWrap');
+    const fanModalIcon = document.getElementById('fanModalIcon');
+    const fanModalTitle = document.getElementById('fanModalTitle');
+    const fanModalDesc = document.getElementById('fanModalDesc');
+    const fanModalFrom = document.getElementById('fanModalFrom');
+    const fanModalTo = document.getElementById('fanModalTo');
+    const fanModalCancel = document.getElementById('fanModalCancel');
+    const fanModalConfirm = document.getElementById('fanModalConfirm');
 
-        // Jika pindah ke AUTO, langsung simpan mode=auto dan fan=false
-        if (!isManual) {
+    function showFanConfirmModal({ theme, accentColor, iconClass, spinIcon, title, desc, fromText, toText, toColorClass, confirmBtnClass, confirmText }) {
+        return new Promise((resolve) => {
+            fanModalAccent.style.background = accentColor;
+            fanModalIconWrap.className = `fan-modal-icon-wrap ${theme}`;
+            fanModalIcon.className = `bi ${iconClass}${spinIcon ? ' fan-spin-fast' : ''}`;
+            fanModalTitle.textContent = title;
+            fanModalDesc.innerHTML = desc;
+            fanModalFrom.textContent = fromText;
+            fanModalTo.textContent = toText;
+            fanModalTo.className = toColorClass;
+            fanModalConfirm.className = `btn ${confirmBtnClass}`;
+            fanModalConfirm.innerHTML = `<i class="bi bi-check-circle me-1"></i> ${confirmText}`;
+
+            fanConfirmBackdrop.classList.add('show');
+
+            const cleanup = (result) => {
+                fanConfirmBackdrop.classList.remove('show');
+                fanModalConfirm.removeEventListener('click', onConfirm);
+                fanModalCancel.removeEventListener('click', onCancel);
+                fanConfirmBackdrop.removeEventListener('click', onBackdrop);
+                document.removeEventListener('keydown', onKeyDown);
+                resolve(result);
+            };
+
+            const onConfirm = () => cleanup(true);
+            const onCancel = () => cleanup(false);
+            const onBackdrop = (ev) => { if (ev.target === fanConfirmBackdrop) cleanup(false); };
+            const onKeyDown = (ev) => { if (ev.key === 'Escape') cleanup(false); };
+
+            fanModalConfirm.addEventListener('click', onConfirm);
+            fanModalCancel.addEventListener('click', onCancel);
+            fanConfirmBackdrop.addEventListener('click', onBackdrop);
+            document.addEventListener('keydown', onKeyDown);
+        });
+    }
+
+    switchModeFan?.addEventListener('change', async (e) => {
+        const wantManual = e.target.checked;
+        // Tahan state awal dulu sampai user konfirmasi
+        e.target.checked = !wantManual;
+
+        const confirmed = await showFanConfirmModal(wantManual ? {
+            theme: 'theme-manual',
+            accentColor: '#d97706',
+            iconClass: 'bi-sliders',
+            spinIcon: false,
+            title: 'Aktifkan Kontrol Kipas Manual?',
+            desc: 'Apakah Anda yakin ingin pindah ke <strong>Mode Manual</strong>? Kontrol otomatis berdasarkan pembacaan sensor ESP32 akan dikesampingkan sementara.',
+            fromText: 'MODE AUTO',
+            toText: 'MODE MANUAL',
+            toColorClass: 'text-warning',
+            confirmBtnClass: 'btn-warning text-dark',
+            confirmText: 'Ya, Pindah ke Manual'
+        } : {
+            theme: 'theme-auto',
+            accentColor: '#0284c7',
+            iconClass: 'bi-cpu-fill',
+            spinIcon: false,
+            title: 'Kembali ke Mode Otomatis (AUTO)?',
+            desc: 'Apakah Anda yakin ingin mengembalikan ke <strong>Mode AUTO</strong>? ESP32 akan kembali menyalakan/mematikan kipas otomatis sesuai ambang batas sensor.',
+            fromText: 'MODE MANUAL',
+            toText: 'MODE AUTO',
+            toColorClass: 'text-info',
+            confirmBtnClass: 'btn-primary',
+            confirmText: 'Ya, Aktifkan AUTO'
+        });
+
+        if (!confirmed) return;
+
+        e.target.checked = wantManual;
+        btnManualFan.disabled = !wantManual;
+        updateModeBadge(wantManual);
+
+        if (!wantManual) {
             btnManualFan.textContent = 'KIPAS OFF';
             btnManualFan.classList.replace('btn-success', 'btn-outline-secondary');
             saveFanState('auto', false);
         } else {
-            // Pindah ke MANUAL, simpan mode=manual dengan status fan saat ini
             const fanOn = btnManualFan.textContent.includes('ON');
             saveFanState('manual', fanOn);
         }
     });
 
-    btnManualFan?.addEventListener('click', () => {
-        let fanOn;
-        if(btnManualFan.textContent.includes('OFF')) {
+    btnManualFan?.addEventListener('click', async () => {
+        const wantOn = btnManualFan.textContent.includes('OFF');
+
+        const confirmed = await showFanConfirmModal(wantOn ? {
+            theme: 'theme-on',
+            accentColor: '#16a34a',
+            iconClass: 'bi-fan',
+            spinIcon: true,
+            title: 'Nyalakan Kipas Gudang (ON)?',
+            desc: 'Apakah Anda yakin ingin <strong>MENYALAKAN</strong> kipas gudang secara manual sekarang? Perintah akan langsung dikirim ke ESP32 via MQTT.',
+            fromText: 'KIPAS OFF',
+            toText: 'KIPAS ON',
+            toColorClass: 'text-success',
+            confirmBtnClass: 'btn-success',
+            confirmText: 'Ya, Nyalakan Kipas'
+        } : {
+            theme: 'theme-off',
+            accentColor: '#dc2626',
+            iconClass: 'bi-power',
+            spinIcon: false,
+            title: 'Matikan Kipas Gudang (OFF)?',
+            desc: 'Apakah Anda yakin ingin <strong>MEMATIKAN</strong> kipas gudang secara manual? Pastikan suhu dan kelembapan gudang dalam kondisi aman.',
+            fromText: 'KIPAS ON',
+            toText: 'KIPAS OFF',
+            toColorClass: 'text-danger',
+            confirmBtnClass: 'btn-danger',
+            confirmText: 'Ya, Matikan Kipas'
+        });
+
+        if (!confirmed) return;
+
+        if (wantOn) {
             btnManualFan.textContent = 'KIPAS ON';
             btnManualFan.classList.replace('btn-outline-secondary', 'btn-success');
-            fanOn = true;
         } else {
             btnManualFan.textContent = 'KIPAS OFF';
             btnManualFan.classList.replace('btn-success', 'btn-outline-secondary');
-            fanOn = false;
         }
         // Langsung simpan ke server agar ESP32 langsung terima perubahan
-        saveFanState('manual', fanOn);
+        saveFanState('manual', wantOn);
     });
 
     settingsForm?.addEventListener('submit', async (e) => {
